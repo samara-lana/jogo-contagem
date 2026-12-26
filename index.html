@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#123e7c">
+<meta name="robots" content="noindex">
+<title>Volta na Celt</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123e7c'/><path d='M8 9a5 5 0 0 1 9 2l7 11a4 4 0 0 1-7 3L9 16a5 5 0 0 1-1-7z' fill='none' stroke='%23f6c645' stroke-width='3'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body data-state="loading">
+<canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt"></canvas>
+<div id="hud">
+  <svg id="map" aria-hidden="true"></svg>
+  <div id="numbers"><span id="time">0:00</span><span id="basket">0 na cesta</span></div>
+  <div id="buttons">
+    <button id="sound" type="button" aria-label="Desligar o som"></button>
+    <button id="pause" type="button" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  </div>
+</div>
+<div id="place" class="plate" aria-live="polite"></div>
+<div id="bubble" aria-hidden="true"></div>
+<div id="hint"></div>
+<section id="title" class="screen">
+  <div class="plate big"><h1>Volta na Celt</h1><p>Praça Presidente Tancredo Neves</p></div>
+  <div class="actions">
+    <p>Dê duas voltas na pista, desvie de quem aparecer e encha a cesta do piquenique.</p>
+    <button id="start" class="go" type="button">Correr</button>
+  </div>
+</section>
+<section id="paused" class="screen"><div class="plate big"><h2>Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button">Continuar</button></div></section>
+<section id="result" class="screen">
+  <div class="plate big"><h2 id="verdict"></h2>
+    <dl><div><dt>Tempo</dt><dd id="r-time"></dd></div><div><dt>Esbarrões</dt><dd id="r-bumps"></dd></div><div><dt>Na cesta</dt><dd id="r-food"></dd></div></dl>
+    <p id="record"></p></div>
+  <div class="actions"><button id="again" class="go" type="button">Correr de novo</button></div>
+</section>
+<p id="credit">Mapa: © colaboradores do OpenStreetMap</p>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
