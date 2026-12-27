@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three'
 import { toon } from './batch.js'
 import {
-  BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, LAKE, OPEN_PLAZA, PARK, PETECA_COURTS, PLAY_CIRCLES, PLAYGROUND, ROADS,
+  BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, HOT_DOG, LAKE, LAKE_CENTER, OPEN_PLAZA, PARK, PETECA_COURTS, PLAY_CIRCLES, PLAYGROUND, ROADS,
   ROUND_PLAZA, SKATE_AREA, STREET, TERRACE, metres, toWorld,
 } from './plan.js'
 import { at, distanceTo, LENGTH, WIDTH } from './track.js'
@@ -33,13 +33,16 @@ const onSteps = (x, z) => {
   return side < 7.6 && out > 3 ? 1 : 0
 }
 
+const [lakeX, lakeZ] = toWorld(LAKE_CENTER)
+
 /** Ground height: the street and city hall sit above the track, the courts below it. */
 export function heightAt(x, z) {
   const d = fromStreet(x, z)
   const high = 2.2 * (1 - smooth(4.5, 11, d)) + 2.2 * smooth(-7, -21, d) * (1 - onSteps(x, z))
   const { along, side } = fromCourts(x, z)
   const low = 1.9 * smooth(1, 5, side) * smooth(-9, -3, along) * (1 - smooth(courtLength + 2, courtLength + 9, along))
-  return high - low
+  const pit = 1.5 * (1 - smooth(5.6, 8.4, Math.hypot(x - lakeX, z - lakeZ)))
+  return high - low - pit
 }
 
 const MIN = [400, 250]
@@ -110,7 +113,8 @@ function paint() {
   })
   line([[1650, 830], [1490, 700], [1390, 520]], '#d9cfbd', 42)
   line([[1650, 830], [1330, 800], [1130, 850]], '#d9cfbd', 28)
-  poly(LAKE.map(([x, z]) => [x + (x - 2110) * 0.35, z + (z - 1450) * 0.35]), '#a99a80')
+  poly(LAKE.map(([x, z]) => [x + (x - LAKE_CENTER[0]) * 0.3, z + (z - LAKE_CENTER[1]) * 0.3]), '#8f8468')
+  line([[HOT_DOG[0] - 110, HOT_DOG[1] - 160], [HOT_DOG[0] + 20, HOT_DOG[1] + 10]], '#cdc6b8', 86)
 
   COURTS.forEach((q) => {
     const mix = (u, v) => [0, 1].map((n) => (q[0][n] * (1 - u) + q[1][n] * u) * (1 - v) + (q[3][n] * (1 - u) + q[2][n] * u) * v)

@@ -55,15 +55,19 @@ export const PETECA_COURTS = [
 ]
 export const COURT_WALK = [[2510, 1960], [2600, 1980], [2960, 3000], [2850, 3040]]
 export const BANDSTAND = { at: [2011, 1117], yard: 135 }
+// Moved 2 m off the track, whose exact line here is a guess.
 export const LAKE = [
   [2032, 1401], [2053, 1369], [2095, 1362], [2106, 1390], [2103, 1428], [2132, 1441], [2167, 1423],
   [2210, 1454], [2213, 1495], [2162, 1519], [2105, 1524], [2047, 1506], [2023, 1466],
-]
+].map(([x, z]) => [x + 15, z - 26])
+export const LAKE_CENTER = [2125, 1424]
 export const TERRACE = [
   [2330, 1420], [2560, 1300], [2700, 1500], [2790, 1760], [2560, 1870], [2450, 1690], [2380, 1560],
 ]
 export const BUST = [2140, 1935]
 export const PICNIC = [1285, 1395]
+// Beside the street, under the big fig: the exact spot is a guess.
+export const HOT_DOG = [1362, 1632]
 
 export const CITY_HALL = {
   front: [[1005, 2076], [1727, 3044]],

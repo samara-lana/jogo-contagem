@@ -34,14 +34,23 @@
   <div class="actions">
     <p>A meta são 10 voltas, cada uma mais rápida que a outra. Esbarrou em alguém, acabou.</p>
     <button id="start" class="go" type="button">Correr</button>
+    <button id="open-board" class="plain" type="button">Ver o placar</button>
   </div>
 </section>
 <section id="paused" class="screen"><div class="plate big"><h2>Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button">Continuar</button></div></section>
 <section id="result" class="screen">
   <div class="plate big"><h2 id="verdict"></h2>
     <dl><div><dt>Voltas</dt><dd id="r-laps"></dd></div><div><dt>Distância</dt><dd id="r-far"></dd></div><div><dt>Na cesta</dt><dd id="r-food"></dd></div></dl>
-    <p id="record"></p></div>
+    <p id="record"></p>
+    <ol id="ranking" class="ranking"></ol>
+    <p id="note" aria-live="polite"></p>
+    <form id="join" hidden><input id="nickname" name="nickname" maxlength="14" autocomplete="off" enterkeyhint="send" aria-label="Seu apelido" placeholder="Seu apelido" required><button type="submit">Entrar</button></form>
+    <button id="rename" class="plain" type="button" hidden>Trocar apelido</button></div>
   <div class="actions"><button id="again" class="go" type="button">Tentar de novo</button></div>
+</section>
+<section id="board" class="screen">
+  <div class="plate big"><h2>Placar</h2><p id="all-note" aria-live="polite"></p><ol id="all" class="ranking"></ol></div>
+  <div class="actions"><button id="close-board" class="go" type="button">Voltar</button></div>
 </section>
 <p id="credit">Mapa: © colaboradores do OpenStreetMap</p>
 <script type="module" src="/src/main.js"></script>

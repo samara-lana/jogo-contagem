@@ -12,9 +12,16 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 - The real track is about 2.4 m wide; it is 3.7 m here so three lanes fit. It is also flat here.
 - The coat of arms on city hall is a plain blue shield on purpose, and no character is copied from the city's Turma do Contagito, whose drawings belong to the city and its artists. The runner is our own pumpkin-headed kid, after the town's old name, Contagem das Abóboras.
 
+- Night falls over the first five laps, and Toninho's hot dog cart opens at dusk. The cart (steel, yellow scalloped awning, a queue along the railing) follows an October 2012 photo on receitas.globo.com; where exactly it stands is a guess.
+- The waterfall starts at the track's edge and drops away from it into a pool below, so from the track only its top shows. No close photo of it was found.
+
+## Leaderboard
+
+`server/` is a Cloudflare Worker with one Durable Object. It keeps a nickname, the best run and a random id made on the player's device. A run is accepted only if enough time went by since it started. Try it locally with `npx wrangler dev` in `server/` and `VITE_BOARD=http://127.0.0.1:8787 npm run dev`. The game works without it.
+
 ## Sound
 
-Birdsong recorded near Rio Acima, Minas Gerais (Freesound 384097, CC0). Everything else is synthesised in `src/audio.js`.
+Birdsong recorded near Rio Acima, Minas Gerais (Freesound 384097, CC0). Everything else, crickets included, is synthesised in `src/audio.js`.
 
 ## Playtest
 

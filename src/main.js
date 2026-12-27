@@ -1,12 +1,16 @@
 import '@fontsource-variable/grandstander'
 import {
-  Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, Scene,
+  Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, PointLight, Scene,
   SphereGeometry, Vector3, WebGLRenderer,
 } from 'three'
+import { fastest, speedAt } from '../server/pace.js'
 import { audio } from './audio.js'
 import { Batch, toon } from './batch.js'
+import { board } from './board.js'
 import { FOODS, food } from './food.js'
 import { ground, heightAt, trackMesh } from './ground.js'
+import { hotDog } from './hotdog.js'
+import { evening } from './night.js'
 import { cyclist, dealer, skater, spawn } from './obstacles.js'
 import { person, runner, sit, stride } from './people.js'
 import { BUST, CITY_HALL, metres, PICNIC, ROUND_PLAZA, SKATE_BOWL, toWorld } from './plan.js'
@@ -15,8 +19,8 @@ import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
 
 const LAPS = 10
 const GOAL = LENGTH * LAPS
-/** Metres per second after `s` metres: a jog at the start, a sprint by the tenth lap. */
-const speedAt = (s) => 8.8 + 14 * (1 - Math.exp(-s / 1900))
+/** Laps run when Toninho sets up his cart, at dusk. */
+const OPENS = 4
 const sight = (v) => Math.min(92, Math.max(56, v * 4.4))
 const $ = (id) => document.getElementById(id)
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
@@ -31,7 +35,8 @@ let ratio = Math.min(devicePixelRatio, 2)
 const scene = new Scene()
 scene.background = new Color(0x79c0ee)
 scene.fog = new Fog(0xb9dcef, 90, 360)
-scene.add(new HemisphereLight(0xe6f1ff, 0xb5a98c, 1.8))
+const skylight = new HemisphereLight(0xe6f1ff, 0xb5a98c, 1.8)
+scene.add(skylight)
 const sun = new DirectionalLight(0xfff6e6, 2.35)
 sun.castShadow = true
 sun.shadow.mapSize.setScalar(phone ? 1536 : 2048)
@@ -43,6 +48,15 @@ const camera = new PerspectiveCamera(60, 1, 0.1, 700)
 
 const world = scenery()
 scene.add(ground(), trackMesh(), world)
+const sky = evening(scene, skylight, sun, world.userData.lamps)
+let hours = 0
+
+const stand = hotDog()
+scene.add(stand)
+// One lamp keeps the track ahead readable at night; the other lights the cart, then the picnic.
+const ahead = new PointLight(0xffd9a0, 0, 26, 1.6)
+const warm = new PointLight(0xffb84d, 0, 17, 1.6)
+scene.add(ahead, warm)
 
 const girl = runner()
 scene.add(girl.root)
@@ -82,6 +96,11 @@ const eaters = []
   teacher.root.rotation.y = 2.2
   picnic.add(teacher.root)
   picnic.userData.teacher = teacher
+  const lantern = new Batch()
+  lantern.tube(0.09, 0.11, 0.05, 0x3a3d44, [0, 0.09, 0]).tube(0.08, 0.08, 0.2, 0xffe6a0, [0, 0.21, 0]).cone(0.11, 0.09, 0x3a3d44, [0, 0.36, 0]).ring(0.07, 0.01, 0x3a3d44, [0, 0.44, 0])
+  const light = lantern.mesh()
+  light.position.set(-0.75, 0.04, -0.75)
+  picnic.add(light)
   FOODS.forEach((kind, i) => {
     const item = food(kind)
     item.position.set(Math.cos(i * 1.05) * 0.8, 0.2, Math.sin(i * 1.05) * 0.8)
@@ -170,6 +189,8 @@ function hint(text, ms) {
 function start() {
   audio.unlock()
   clearRun()
+  hours = 0
+  board.begin()
   setState('running')
   hint(phone ? 'Deslize o dedo para desviar' : 'Use ← e → para desviar', 3600)
 }
@@ -256,7 +277,7 @@ function advance(dt) {
   const index = lap ? PLACES.length + lap - 1 : PLACES.filter(([u]) => u <= lapped).length - 1
   if (index > game.shown && lap < LAPS) {
     game.shown = index
-    showPlace(!lap ? PLACES[index][1] : lap === LAPS - 1 ? 'Última volta!' : `Volta ${lap + 1}: mais rápido!`)
+    showPlace(!lap ? PLACES[index][1] : lap === LAPS - 1 ? 'Última volta!' : lap === OPENS ? 'Olha o Toninho! O hot dog abriu' : `Volta ${lap + 1}: mais rápido!`)
     if (lap) audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
@@ -287,7 +308,75 @@ function showResult() {
   $('record').textContent = won ? `Chegou pro piquenique em ${clock(game.time)}.` : metres > best ? (best ? `Novo recorde! O anterior era ${best.toLocaleString('pt-BR')} m.` : 'Primeiro recorde registrado.') : `Seu recorde é ${best.toLocaleString('pt-BR')} m.`
   if (metres > best) localStorage.setItem('best-metres', metres)
   setState('result')
+  game.score = [metres, Math.max(game.time, fastest(metres))]
+  $('ranking').replaceChildren()
+  $('nickname').value = board.name
+  if (board.name) submit(board.name)
+  else askName('Coloque um apelido para entrar no placar')
 }
+
+// ---- leaderboard
+
+const PROBLEMS = {
+  name: 'Esse apelido não dá. Tente outro.', taken: 'Esse apelido já tem dono. Tente outro.', slow: 'Calma! Tente de novo daqui a um minuto.',
+  run: 'Não deu para conferir essa corrida.', offline: 'O placar não respondeu. Seu recorde ficou guardado aqui.',
+}
+
+function askName(text) {
+  $('join').hidden = false
+  $('rename').hidden = true
+  $('note').textContent = text
+}
+
+const score = ({ metres, seconds }) => (metres >= Math.floor(GOAL) ? `10 voltas em ${clock(seconds)}` : `${metres.toLocaleString('pt-BR')} m`)
+
+function row(rank, entry, you) {
+  const li = document.createElement('li')
+  li.classList.toggle('you', Boolean(you))
+  for (const text of [`${rank}º`, entry.name, score(entry)]) li.appendChild(document.createElement('span')).textContent = text
+  return li
+}
+
+function drawRanking(list, { top, you }, length) {
+  const rows = top.slice(0, length).map((entry, i) => row(i + 1, entry, entry.you))
+  if (you && you.rank > length) rows.push(row(you.rank, you, true))
+  list.replaceChildren(...rows)
+}
+
+async function submit(name) {
+  const mine = game.score
+  $('join').hidden = true
+  $('note').textContent = 'Conferindo o placar…'
+  const answer = await board.send(name, ...mine)
+  if (game.score !== mine || game.state !== 'result') return
+  if (answer.error) {
+    if (['name', 'taken'].includes(answer.error)) askName(PROBLEMS[answer.error])
+    else $('note').textContent = PROBLEMS[answer.error] ?? PROBLEMS.offline
+    return
+  }
+  board.name = name
+  $('rename').hidden = false
+  $('note').textContent = answer.you.rank === 1 ? (answer.total > 1 ? 'Você está em primeiro!' : 'Você abriu o placar!') : `Você está em ${answer.you.rank}º de ${answer.total}.`
+  drawRanking($('ranking'), answer, 3)
+}
+
+$('join').onsubmit = (e) => {
+  e.preventDefault()
+  const name = $('nickname').value.trim()
+  $('nickname').blur()
+  if (name) submit(name)
+}
+$('rename').onclick = () => { askName('Qual vai ser o apelido?'); $('nickname').focus() }
+
+$('open-board').onclick = async () => {
+  setState('board')
+  $('all').replaceChildren()
+  $('all-note').textContent = 'Buscando o placar…'
+  const answer = await board.top()
+  $('all-note').textContent = answer.error ? 'O placar não respondeu. Tente de novo daqui a pouco.' : answer.total ? `${answer.total} ${answer.total > 1 ? 'pessoas já correram' : 'pessoa já correu'}` : 'Ninguém correu ainda. Abra o placar!'
+  if (!answer.error) drawRanking($('all'), answer, 10)
+}
+$('close-board').onclick = () => setState('title')
 
 // ---- what is drawn each frame
 
@@ -344,7 +433,7 @@ function frameTitle(dt) {
   const back = wide ? 5.6 : 7.6
   const side = wide ? 1.9 : 0.15
   wantedEye.set(x + OUT[0] * back - OUT[1] * (sway * 0.5) - 0.598 * side, y + 1.25, z + OUT[1] * back + OUT[0] * (sway * 0.5) - 0.802 * side)
-  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 2.5), z - OUT[1] * 6 - 0.802 * side)
+  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 1.5), z - OUT[1] * 6 - 0.802 * side)
   eye.copy(wantedEye)
   look.copy(wantedLook)
 }
@@ -426,7 +515,12 @@ const dot = map.querySelector('.dot')
 
 function step(dt) {
   game.t += dt
-  if (game.state === 'title') frameTitle(dt)
+  if (game.state === 'title' || game.state === 'board') frameTitle(dt)
+  hours = ease(hours, ['title', 'board'].includes(game.state) ? 0 : Math.min(LAPS, game.s / LENGTH), 4, dt)
+  sky.set(hours)
+  audio.dusk(sky.dark)
+  stand.visible = hours > OPENS - 0.5
+  if (stand.visible) stand.userData.update(game.t)
   if (game.state === 'running') {
     advance(dt)
     if (game.state === 'running') { poseRunner(); frameRun(dt); drawHud() }
@@ -455,9 +549,15 @@ function step(dt) {
 function render() {
   camera.position.copy(eye)
   camera.lookAt(look)
-  const focus = game.state === 'title' ? girl.root.position : game.finish ? picnic.position : (({ x, z }) => new Vector3(x, 0, z))(at(game.s + 14))
+  const focus = game.state === 'title' || game.state === 'board' ? girl.root.position : game.finish ? picnic.position : (({ x, z }) => new Vector3(x, 0, z))(at(game.s + 14))
   sun.target.position.copy(focus)
-  sun.position.copy(focus).add(new Vector3(34, 52, -30))
+  sun.position.copy(focus).add(new Vector3(...sky.from))
+  const front = at(game.s + 1)
+  ahead.position.set(front.x, 4.6, front.z)
+  ahead.intensity = sky.dark * 42
+  if (game.finish) warm.position.copy(picnic.position).add(new Vector3(-0.4, 2.2, -1.2))
+  else stand.localToWorld(warm.position.set(1, 2.6, 2.6))
+  warm.intensity = game.finish || stand.visible ? sky.dark * 36 : 0
   renderer.render(scene, camera)
   if ($('bubble').classList.contains('show')) {
     const p = anchor.clone().project(camera)
@@ -522,7 +622,7 @@ addEventListener('pointerup', (e) => {
 addEventListener('pointercancel', () => { touch = null })
 addEventListener('contextmenu', (e) => e.preventDefault())
 addEventListener('keydown', (e) => {
-  if (e.repeat) return
+  if (e.repeat || e.target.tagName === 'INPUT') return
   if (['ArrowLeft', 'a', 'A'].includes(e.key)) move(-1)
   if (['ArrowRight', 'd', 'D'].includes(e.key)) move(1)
   if (['Escape', 'p', 'P'].includes(e.key)) (game.state === 'paused' ? resume : pause)()
@@ -549,4 +649,4 @@ resize()
 setState('title')
 requestAnimationFrame(loop)
 
-if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look }
+if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look, sky, stand, LENGTH, world, trackAt: at }

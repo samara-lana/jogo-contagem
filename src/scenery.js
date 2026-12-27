@@ -6,9 +6,10 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, painted, toon } from './batch.js'
 import { heightAt } from './ground.js'
 import {
-  BANDSTAND, BUST, CITY_HALL, COURTS, GYM, LAKE, PARK, PLAY_CIRCLES, ROADS, SKATE_BOWL, STREET, TREES, metres, toWorld,
+  BANDSTAND, BUST, CITY_HALL, COURTS, GYM, LAKE, LAKE_CENTER, PARK, PLAY_CIRCLES, ROADS, SKATE_BOWL, STREET, TREES, metres, toWorld,
 } from './plan.js'
-import { distanceTo } from './track.js'
+import { glow, tint } from './night.js'
+import { at, distanceTo, LENGTH, WIDTH } from './track.js'
 
 const UP = new Vector3(0, 1, 0)
 const STEEL = 0xb9c0c6
@@ -19,7 +20,7 @@ const spot = (point) => {
   return [x, heightAt(x, z), z]
 }
 
-function sign(text, width, height, paint) {
+export function sign(text, width, height, paint) {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = Math.round((1024 * height) / width)
@@ -47,6 +48,7 @@ function cityHall() {
   const top = floor + 8.2
   const middle = (left + right) / 2
   const s = new Batch()
+  const panes = new Batch()
   s.box(length, 8.2, depth, 0xe9e8ea, [middle, floor + 4.1, -depth / 2 - 0.35])
   s.box(length, 3, depth, 0xd8d5d0, [middle, floor - 1.5, -depth / 2 - 0.35])
   s.box(length + 0.6, 0.5, depth + 1.4, WHITE, [middle, top, -depth / 2 + 0.1])
@@ -55,7 +57,7 @@ function cityHall() {
   const core = [-7.2, 7.2]
   for (const [from, to] of [[left, core[0]], [core[1], right]]) {
     for (const y of [floor + 0.75, floor + 4.45]) {
-      s.box(to - from, 2.9, 0.1, 0x6f7391, [(from + to) / 2, y + 1.45, -0.3])
+      panes.box(to - from, 2.9, 0.1, 0xffffff, [(from + to) / 2, y + 1.45, -0.3])
       for (let x = from + 0.3; x < to; x += 0.92) s.box(0.17, 3.2, 0.75, x % 2 > 1 ? 0xfbfaf8 : WHITE, [x, y + 1.5, 0.05], [0, 0.18, 0])
     }
   }
@@ -95,8 +97,7 @@ function cityHall() {
   s.box(length, 7.4, depth, 0xdedcdf, [middle, floor + 3.7, -34])
   s.box(length + 0.6, 0.4, depth + 1, 0xc9ccd2, [middle, floor + 7.5, -34])
   s.box(11, 6.6, 18, 0xe3e1e2, [0, floor + 3.3, -20])
-  const walls = s.mesh({ receive: true })
-  group.add(walls)
+  group.add(s.mesh({ receive: true }), panes.mesh({ cast: false, material: glow(0x6f7391, 0xc99a52, { vertexColors: true }) }))
 
   const lettering = sign('PREFEITURA DE CONTAGEM', porch.w, 1.25, (c, w, h, text) => {
     c.fillStyle = '#f7f5f0'
@@ -123,6 +124,7 @@ function cityHall() {
     c.fill()
   })
   lettering.position.set(0, porch.y + 0.6, porch.d + 0.02)
+  tint(lettering.material)
   group.add(lettering)
   return group
 }
@@ -205,17 +207,24 @@ function playground(b) {
   }
 }
 
+// The water starts at the top, on the side of the track, and falls away from it into the pool below.
+const LAKE_SIDE = [-0.49, 0.87]
+const POOL = -1.28
+
 function lake(b) {
-  const [cx, , cz] = spot([2110, 1450])
+  const [cx, , cz] = spot(LAKE_CENTER)
   LAKE.forEach((point, i) => {
     const [x, , z] = spot(point)
-    const out = 1.12 + ((i * 31) % 5) * 0.03
-    b.from(cx + (x - cx) * out, 0, cz + (z - cz) * out, i * 1.3)
-    b.rock(0.95 + ((i * 17) % 5) * 0.12, [0x8b8579, 0x9d978a, 0x787268][i % 3], [0, 0.15, 0], [1.2, 0.75, 0.9])
+    const size = 0.95 + ((i * 17) % 5) * 0.12
+    let out = 1.12 + ((i * 31) % 5) * 0.03
+    const where = () => [cx + (x - cx) * out, cz + (z - cz) * out]
+    while (distanceTo(...where()) < WIDTH / 2 + size * 1.2 + 0.5) out -= 0.02
+    const [rx, rz] = where()
+    b.from(rx, heightAt(rx, rz), rz, i * 1.3)
+    b.rock(size, [0x8b8579, 0x9d978a, 0x787268][i % 3], [0, 0.1, 0], [1.2, 0.75, 0.9])
   })
-  // stacked boulders for the waterfall
-  b.from(...spot([2060, 1350]), 0.4)
-  const pile = [[0, 0.6, 0, 1.5], [-1.5, 0.5, 0.2, 1.2], [1.5, 0.5, -0.1, 1.3], [-0.6, 1.6, -0.4, 1.2], [0.8, 1.7, -0.3, 1.1], [0, 2.5, -0.7, 0.9]]
+  b.from(cx + LAKE_SIDE[0] * 5.7, 0, cz + LAKE_SIDE[1] * 5.7, Math.atan2(-LAKE_SIDE[0], -LAKE_SIDE[1]))
+  const pile = [[-1.25, -0.1, -0.2, 0.95], [1.25, -0.1, -0.2, 1], [0, -0.55, 0.1, 1.05], [-1.1, -0.9, 1, 0.95], [1.15, -0.95, 1, 0.9], [0, -1.35, 1.1, 0.9]]
   pile.forEach(([x, y, z, r], i) => b.rock(r, [0x8b8579, 0xa39c8e, 0x777166][i % 3], [x, y, z], [1.1, 0.8, 0.9], [i, i * 2, 0]))
 }
 
@@ -226,8 +235,8 @@ function water() {
     if (i) shape.lineTo(x, -z)
     else shape.moveTo(x, -z)
   })
-  const pool = new Mesh(new ShapeGeometry(shape).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x86d3c4 }))
-  pool.position.y = 0.12
+  const pool = new Mesh(new ShapeGeometry(shape).rotateX(-Math.PI / 2), tint(new MeshBasicMaterial({ color: 0x86d3c4 })))
+  pool.position.y = POOL
   const canvas = document.createElement('canvas')
   canvas.width = 64
   canvas.height = 128
@@ -239,10 +248,16 @@ function water() {
   const map = new CanvasTexture(canvas)
   map.wrapT = RepeatWrapping
   map.colorSpace = SRGBColorSpace
-  const fall = new Mesh(new PlaneGeometry(1.1, 2.7), new MeshBasicMaterial({ map }))
-  const [x, , z] = spot([2070, 1372])
-  fall.position.set(x, 1.3, z)
-  fall.rotation.set(-0.28, 0.4, 0, 'YXZ')
+  const falling = tint(new MeshBasicMaterial({ map, side: DoubleSide }))
+  const [x, , z] = spot(LAKE_CENTER)
+  const fall = new Group()
+  fall.position.set(x + LAKE_SIDE[0] * 5.7, 0, z + LAKE_SIDE[1] * 5.7)
+  fall.rotation.y = Math.atan2(-LAKE_SIDE[0], -LAKE_SIDE[1])
+  const lip = new Mesh(new PlaneGeometry(1, 1.5).rotateX(-Math.PI / 2 + 0.12), falling)
+  lip.position.set(0, 0.42, 0.25)
+  const drop = new Mesh(new PlaneGeometry(1, 1.75).rotateX(-0.2), falling)
+  drop.position.set(0, -0.5, 1.15)
+  fall.add(lip, drop)
   const group = new Group()
   group.add(pool, fall)
   group.userData.flow = map
@@ -285,7 +300,7 @@ function fencesAndCourts(b) {
       const long = Math.hypot(q[0] - p[0], q[2] - p[2])
       const map = wire.clone()
       map.repeat.set(long / 0.6, 4 / 0.6)
-      const panel = new Mesh(new PlaneGeometry(long, 4), new MeshBasicMaterial({ map, transparent: true, side: DoubleSide, depthWrite: false }))
+      const panel = new Mesh(new PlaneGeometry(long, 4), tint(new MeshBasicMaterial({ map, transparent: true, side: DoubleSide, depthWrite: false })))
       panel.position.set((p[0] + q[0]) / 2, -1.9 + 2, (p[2] + q[2]) / 2)
       panel.rotation.y = -Math.atan2(q[2] - p[2], q[0] - p[0])
       mesh.add(panel)
@@ -306,13 +321,35 @@ function fencesAndCourts(b) {
   return mesh
 }
 
-function furniture(b) {
-  // street lamps with two arms, benches, stone tables
-  const lamps = [[1420, 1180], [1700, 1080], [1650, 1680], [2000, 1560], [2300, 1910], [2300, 2200], [2300, 2450], [2410, 2250], [2470, 2430], [2560, 2600], [2700, 2620], [2620, 2380], [2560, 2180], [2440, 2050], [2380, 2950], [2100, 2100], [1950, 2350]]
-  lamps.filter((p) => distanceTo(...toWorld(p)) > 2.4).forEach((p, i) => {
-    b.from(...spot(p), i * 0.9)
-    b.tube(0.06, 0.09, 6.2, 0x8b9498, [0, 3.1, 0]).bar([-1, 6.35, 0], [1, 6.35, 0], 0.04, 0x8b9498).box(0.55, 0.08, 0.22, 0xf5f2e2, [-1, 6.32, 0]).box(0.55, 0.08, 0.22, 0xf5f2e2, [1, 6.32, 0])
+/** Street lamps: the ones seen in the photos, then one every 24 m so the whole track is lit at night. */
+const LAMPS = [[1420, 1180], [1700, 1080], [1650, 1680], [2000, 1560], [2300, 1910], [2300, 2200], [2300, 2450], [2410, 2250], [2470, 2430], [2560, 2600], [2700, 2620], [2620, 2380], [2560, 2180], [2440, 2050], [2380, 2950], [2100, 2100], [1950, 2350]]
+  .filter((p) => distanceTo(...toWorld(p)) > 2.4).map((p, i) => [...spot(p), i * 0.9])
+{
+  const [lakeX, , lakeZ] = spot(LAKE_CENTER)
+  const trunks = TREES.map(([, point]) => toWorld(point))
+  for (let s = 12, side = 1; s < LENGTH - 8; s += 24, side = -side) {
+    for (const lateral of [side * 2.9, side * -2.9]) {
+      const p = at(s)
+      const [x, z] = [p.x - p.tz * lateral, p.z + p.tx * lateral]
+      const near = (list, far) => list.some(([u, v]) => Math.hypot(u - x, v - z) < far)
+      if (distanceTo(x, z) < 2.7 || Math.hypot(x - lakeX, z - lakeZ) < 9 || near(trunks, 1.5)) continue
+      if (!near(LAMPS.map(([u, , v]) => [u, v]), 9)) LAMPS.push([x, heightAt(x, z), z, Math.atan2(p.tx, p.tz)])
+      break
+    }
+  }
+}
+
+function lamps(b) {
+  const bulbs = new Batch()
+  LAMPS.forEach(([x, y, z, turn]) => {
+    b.from(x, y, z, turn).tube(0.06, 0.09, 6.2, 0x8b9498, [0, 3.1, 0]).bar([-1, 6.35, 0], [1, 6.35, 0], 0.04, 0x8b9498)
+    bulbs.from(x, y, z, turn).box(0.55, 0.08, 0.22, 0xffffff, [-1, 6.32, 0]).box(0.55, 0.08, 0.22, 0xffffff, [1, 6.32, 0])
   })
+  return bulbs.mesh({ cast: false, material: glow(0xf5f2e2, 0xffe6ad, { vertexColors: true }) })
+}
+
+function furniture(b) {
+  // benches, stone tables
   const benches = [[1500, 1030, 0], [1650, 1035, 0.3], [1300, 1240, 1.4], [2300, 2260, 1.57], [2300, 2380, 1.57], [2400, 2480, 1.57], [2560, 2520, 1.2], [2510, 2400, 1.2], [2190, 1870, 0.6], [2060, 1700, 0.4], [1880, 1480, 2.6], [2660, 2580, 1.2]]
   benches.filter(([x, z]) => distanceTo(...toWorld([x, z])) > 3).forEach(([x, z, turn]) => {
     b.from(...spot([x, z]), turn)
@@ -337,7 +374,7 @@ function furniture(b) {
   }
   for (let i = 0; i < 40; i++) {
     const a = i * 0.71
-    b.from(...spot([2110 + Math.sin(a) * (125 + (i % 4) * 14), 1440 + Math.cos(a) * (105 + (i % 3) * 14)]))
+    b.from(...spot([LAKE_CENTER[0] + Math.sin(a) * (138 + (i % 4) * 14), LAKE_CENTER[1] + Math.cos(a) * (128 + (i % 3) * 14)]))
     if (distanceTo(b.base.elements[12], b.base.elements[14]) > 3.2) b.ball(0.5, [0x4f8b3a, 0x6aa544, 0x8dbd52, 0x3f7a35][i % 4], [0, 0.25, 0], [1.1, 0.8, 1.1], 7)
   }
 }
@@ -378,7 +415,7 @@ function street(b) {
   }
 }
 
-function town(b) {
+function town(b, windows) {
   const walls = [0xf0e3c8, 0xe9cfa4, 0xf4efe6, 0xe5b8a0, 0xd8dcd2, 0xf2d98f, 0xcfd9dd]
   const roofs = [0xc06a43, 0xb35c3a, 0xcd7a50, 0xa95836]
   const inside = (x, z) => PARK.reduce((hit, [ax, az], i) => {
@@ -409,7 +446,11 @@ function town(b) {
             b.box(8.4, h + 2, 9.4, walls[(n * 5) % 7], [0, h / 2 - 1, 0])
             b.cone(7.2, 1.9, roofs[(n * 3) % 4], [0, h + 0.95, 0], [0, Math.PI / 4, 0], 4)
             const face = -side
-            b.box(0.12, 1.1, 1.4, 0x55616b, [face * 4.25, h * 0.55, 2]).box(0.12, 1.1, 1.4, 0x55616b, [face * 4.25, h * 0.55, -2])
+            for (const o of [2, -2]) {
+              const lit = (n * 7 + o) % 5 < 3
+              if (lit) windows.base = b.base
+              ;(lit ? windows : b).box(0.12, 1.1, 1.4, lit ? 0xffffff : 0x55616b, [face * 4.25, h * 0.55, o])
+            }
           }
         }
       }
@@ -521,7 +562,7 @@ function clouds() {
     b.from(Math.sin(a) * 260, 74 + ((i * 13) % 5) * 13, Math.cos(a) * 260, a)
     for (let j = 0; j < 5; j++) b.ball(9 + ((i + j * 3) % 4) * 3, 0xffffff, [(j - 2) * 12, Math.sin(j * 2 + i) * 3, 0], [1.3, 0.62, 0.7], 9)
   }
-  return b.mesh({ cast: false, material: new MeshBasicMaterial({ color: 0xffffff, fog: false }) })
+  return b.mesh({ cast: false, material: tint(new MeshBasicMaterial({ color: 0xffffff, fog: false })) })
 }
 
 export function scenery() {
@@ -533,13 +574,16 @@ export function scenery() {
   skate(things)
   const wires = fencesAndCourts(things)
   furniture(things)
+  const bulbs = lamps(things)
   street(things)
   group.add(things.mesh({ receive: true }))
   const far = new Batch()
-  town(far)
-  group.add(far.mesh({ cast: false }))
+  const windows = new Batch()
+  town(far, windows)
+  group.add(far.mesh({ cast: false }), windows.mesh({ cast: false, material: glow(0x55616b, 0xffd27a, { vertexColors: true }) }), bulbs)
   const pool = water()
   group.add(cityHall(), trees(), pool, wires, clouds())
   group.userData.flow = pool.userData.flow
+  group.userData.lamps = LAMPS
   return group
 }

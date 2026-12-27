@@ -19,7 +19,7 @@ h1 + p { margin-top: 8px; font-size: 16px; }
 .actions p { margin-bottom: 16px; padding: 12px 16px; font-size: 18px; color: var(--ink); background: var(--white); border-radius: 10px; }
 .go { width: 100%; min-height: 64px; padding: 14px 24px 10px; font-size: 26px; font-weight: 800; color: var(--ink); background: var(--tactile); border-radius: 14px; box-shadow: 0 6px 0 #b98a17; }
 .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #b98a17; }
-[data-state=title] #title, [data-state=paused] #paused, [data-state=result] #result { display: flex; }
+[data-state=title] #title, [data-state=paused] #paused, [data-state=result] #result, [data-state=board] #board { display: flex; }
 #result .plate, #result .actions { animation: rise .5s cubic-bezier(.2, .9, .3, 1.2) both; }
 #result { justify-content: flex-end; gap: 14px; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
@@ -28,6 +28,19 @@ dl { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px;
 dl div { flex: 1; display: flex; flex-direction: column-reverse; }
 dt { font-size: 15px; }
 dd { white-space: nowrap; font-size: 25px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+.plain { min-height: 44px; margin-top: 10px; padding: 8px 16px; font-size: 17px; font-weight: 700; background: none; text-decoration: underline; text-underline-offset: 4px; }
+.actions .plain { color: var(--white); background: var(--plate); border-radius: 12px; text-decoration: none; margin-top: 18px; padding-inline: 24px; }
+#rename { margin-top: 0; font-size: 15px; font-weight: 600; }
+.ranking { margin-top: 12px; padding: 0; list-style: none; text-align: left; font-size: 17px; }
+.ranking li { display: grid; grid-template-columns: 38px 1fr auto; gap: 6px; padding: 7px 10px 4px; border-radius: 8px; }
+.ranking li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ranking .you { color: var(--ink); background: var(--tactile); }
+#note { margin-top: 10px; font-size: 16px; }
+#note:empty { display: none; }
+#join { display: flex; gap: 8px; margin-top: 10px; pointer-events: auto; }
+#join input { flex: 1; min-width: 0; height: 50px; padding: 4px 14px 0; font: inherit; font-size: 18px; color: var(--ink); background: var(--white); border: 0; border-radius: 10px; user-select: text; -webkit-user-select: text; }
+#join button { padding: 4px 18px 0; font-weight: 800; color: var(--ink); background: var(--tactile); border-radius: 10px; }
 #record { margin-top: 12px; font-size: 16px; color: var(--tactile); }
 
 #hud { position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 14px auto; display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; }
