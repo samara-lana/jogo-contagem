@@ -1,0 +1,10 @@
+{
+  "name": "Volta na Celt",
+  "short_name": "Volta na Celt",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#79c0ee",
+  "theme_color": "#123e7c",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

@@ -69,6 +69,7 @@ dd { white-space: nowrap; font-size: 25px; font-weight: 850; line-height: 1.1; f
 #hint.show { opacity: 1; }
 #credit { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 26px); left: 20px; font-size: 12px; font-weight: 500; text-shadow: 0 1px 3px var(--ink); display: none; }
 [data-state=title] #credit { display: block; }
+#credit a { color: inherit; }
 
 @media (min-aspect-ratio: 1/1) { .screen { align-items: flex-end; padding-inline: 5vw; } }
 @media (max-height: 560px) {
