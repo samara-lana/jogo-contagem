@@ -1,14 +1,17 @@
 import {
-  BufferAttribute, CanvasTexture, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   PlaneGeometry, Quaternion, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector3,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, painted, toon } from './batch.js'
 import { heightAt } from './ground.js'
 import {
-  BANDSTAND, BUST, CITY_HALL, COURTS, GYM, LAKE, LAKE_CENTER, PARK, PLAY_CIRCLES, ROADS, SKATE_BOWL, STREET, TREES, metres, toWorld,
+  BANDSTAND, BENCHES, BUST, CITY_HALL, COURTS, LAKE, LAKE_CENTER, PARK, ROADS, SKATE_BOWL, STREET, TREES, metres, toWorld,
 } from './plan.js'
+import { fountain, streaks } from './fountain.js'
 import { glow, tint } from './night.js'
+import { playground } from './play.js'
 import { at, distanceTo, LENGTH, WIDTH } from './track.js'
 
 const UP = new Vector3(0, 1, 0)
@@ -160,53 +163,6 @@ function bandstand() {
   return b
 }
 
-function playground(b) {
-  for (const { kind, at } of PLAY_CIRCLES) {
-    const [x, y, z] = spot(at)
-    b.from(x, y, z, kind === 'swings' ? 0.5 : kind === 'fish' ? 1.2 : 0.9)
-    if (kind === 'fish') {
-      for (let i = 0; i < 6; i++) {
-        const h = 1.2 + Math.sin((i / 5) * Math.PI) * 0.9
-        b.bar([-1.1, 0, i * 0.8 - 2], [0, h, i * 0.8 - 1.6], 0.045, STEEL).bar([1.1, 0, i * 0.8 - 2], [0, h, i * 0.8 - 1.6], 0.045, STEEL)
-        if (i) b.bar([0, 1.2 + Math.sin(((i - 1) / 5) * Math.PI) * 0.9, i * 0.8 - 2.4], [0, h, i * 0.8 - 1.6], 0.05, STEEL)
-      }
-      b.tube(0.62, 0.62, 0.07, 0xf08a62, [0, 2.05, -2.5], [0, 0, Math.PI / 2], 16).ball(0.13, 0x2a2a2a, [0.05, 2.2, -2.65]).ball(0.13, 0x2a2a2a, [-0.05, 2.2, -2.65])
-      b.bar([0, 1.2, 2.4], [0, 2.4, 3], 0.05, STEEL)
-      b.box(0.07, 1.1, 0.4, 0xf08a62, [0, 2.9, 3.05], [0.5, 0, 0]).box(0.07, 1.1, 0.4, 0xf08a62, [0, 2.8, 3.5], [1.1, 0, 0])
-    }
-    if (kind === 'swings') {
-      for (const px of [-2, 2]) {
-        for (const pz of [-1, 1]) b.bar([px, 0, pz * 1.1], [px, 2.5, pz * 0.25], 0.06, STEEL)
-        for (const pz of [-0.3, 0.3]) for (let i = 0; i < 5; i++) b.tube(0.2, 0.2, 0.08, ORANGE, [px + Math.sin(i * 1.257) * 0.27, 2.9 + Math.cos(i * 1.257) * 0.27, pz], [Math.PI / 2, 0, 0], 10)
-      }
-      b.bar([-2, 2.45, 0], [2, 2.45, 0], 0.06, STEEL)
-      for (const sx of [-0.9, 0.7]) {
-        for (const o of [-0.22, 0.22]) b.bar([sx + o, 2.45, 0], [sx + o, 0.65, 0.15], 0.015, 0x888888, 4)
-        b.box(0.5, 0.26, 0.32, ORANGE, [sx, 0.6, 0.15])
-      }
-    }
-    if (kind === 'slide') {
-      for (const o of [-0.35, 0.35]) {
-        b.bar([o, 0, -1.6], [o, 2.3, -0.7], 0.05, STEEL)
-        b.tube(0.36, 0.36, 0.08, ORANGE, [o * 1.1, 2.6, -0.6], [0, 0, Math.PI / 2], 14)
-      }
-      for (let i = 1; i < 6; i++) b.bar([-0.35, i * 0.32, -1.6 + i * 0.125], [0.35, i * 0.32, -1.6 + i * 0.125], 0.03, STEEL)
-      b.box(0.62, 0.08, 2.5, ORANGE, [0, 1.05, 0.55], [0.62, 0, 0]).box(0.62, 0.08, 0.7, ORANGE, [0, 0.33, 1.85], [0.05, 0, 0])
-      for (const o of [-0.33, 0.33]) b.box(0.07, 0.28, 2.6, 0xd2431f, [o, 1.15, 0.55], [0.62, 0, 0])
-    }
-    if (kind === 'orbit') {
-      for (const turn of [0, Math.PI / 2]) b.ring(1.15, 0.045, 0x2d3a40, [0, 1.35, 0], [0, turn, 0])
-      b.tube(0.85, 0.85, 0.1, ORANGE, [0, 0.62, 0], undefined, 18).tube(0.12, 0.2, 0.6, 0x2d3a40, [0, 0.3, 0])
-    }
-    if (kind === 'springs') for (const o of [-0.8, 0.8]) b.tube(0.13, 0.13, 0.4, ORANGE, [o, 0.2, 0]).box(0.2, 0.1, 0.7, 0x9a6b45, [o, 0.46, 0]).ring(0.22, 0.05, ORANGE, [o, 0.85, 0.2])
-  }
-  const [gx, gy, gz] = spot(GYM)
-  for (let i = 0; i < 4; i++) {
-    b.from(gx - 2 + (i % 2) * 2.6, gy, gz - 5 + i * 3, i)
-    b.tube(0.08, 0.1, 1.6, 0x2b8f3e, [0, 0.8, 0]).ring(0.4, 0.05, 0x7ccf3a, [0, 1.5, 0]).box(0.4, 0.08, 0.4, 0x23305c, [0.5, 0.6, 0]).bar([0, 0.5, 0], [0.5, 0.6, 0], 0.05, 0x7ccf3a).bar([0, 0.9, 0], [-0.7, 0.4, 0], 0.05, 0x7ccf3a)
-  }
-}
-
 // The water starts at the top, on the side of the track, and falls away from it into the pool below.
 const LAKE_SIDE = [-0.49, 0.87]
 const POOL = -1.28
@@ -221,11 +177,11 @@ function lake(b) {
     while (distanceTo(...where()) < WIDTH / 2 + size * 1.2 + 1.3) out -= 0.02
     const [rx, rz] = where()
     b.from(rx, heightAt(rx, rz), rz, i * 1.3)
-    b.rock(size, [0x8b8579, 0x9d978a, 0x787268][i % 3], [0, 0.1, 0], [1.2, 0.75, 0.9])
+    b.rock(size, [0xb28e70, 0xc09c7c, 0x9c7a60][i % 3], [0, 0.1, 0], [1.2, 0.75, 0.9])
   })
   b.from(cx + LAKE_SIDE[0] * 5.7, 0, cz + LAKE_SIDE[1] * 5.7, Math.atan2(-LAKE_SIDE[0], -LAKE_SIDE[1]))
-  const pile = [[-1.25, -0.1, -0.2, 0.95], [1.25, -0.1, -0.2, 1], [0, -0.55, 0.1, 1.05], [-1.1, -0.9, 1, 0.95], [1.15, -0.95, 1, 0.9], [0, -1.35, 1.1, 0.9]]
-  pile.forEach(([x, y, z, r], i) => b.rock(r, [0x8b8579, 0xa39c8e, 0x777166][i % 3], [x, y, z], [1.1, 0.8, 0.9], [i, i * 2, 0]))
+  const pile = [[-1.95, -0.1, -0.1, 1], [1.95, -0.1, -0.1, 1.05], [-0.8, -0.6, 0.1, 1.05], [0.8, -0.6, 0.1, 1.05], [-1.9, -0.85, 1.1, 1], [1.95, -0.9, 1.1, 0.95], [-0.7, -1.4, 1, 0.9], [0.7, -1.4, 1, 0.9]]
+  pile.forEach(([x, y, z, r], i) => b.rock(r, [0xb28e70, 0xc5a283, 0x8f6f57][i % 3], [x, y, z], [1.1, 0.8, 0.9], [i, i * 2, 0]))
 }
 
 function water() {
@@ -237,25 +193,15 @@ function water() {
   })
   const pool = new Mesh(new ShapeGeometry(shape).rotateX(-Math.PI / 2), tint(new MeshBasicMaterial({ color: 0x86d3c4 })))
   pool.position.y = POOL
-  const canvas = document.createElement('canvas')
-  canvas.width = 64
-  canvas.height = 128
-  const c = canvas.getContext('2d')
-  c.fillStyle = '#c7efe8'
-  c.fillRect(0, 0, 64, 128)
-  c.fillStyle = '#ffffff'
-  for (let i = 0; i < 26; i++) c.fillRect((i * 23) % 64, (i * 41) % 128, 3, 22)
-  const map = new CanvasTexture(canvas)
-  map.wrapT = RepeatWrapping
-  map.colorSpace = SRGBColorSpace
+  const map = streaks()
   const falling = tint(new MeshBasicMaterial({ map, side: DoubleSide }))
   const [x, , z] = spot(LAKE_CENTER)
   const fall = new Group()
   fall.position.set(x + LAKE_SIDE[0] * 5.7, 0, z + LAKE_SIDE[1] * 5.7)
   fall.rotation.y = Math.atan2(-LAKE_SIDE[0], -LAKE_SIDE[1])
-  const lip = new Mesh(new PlaneGeometry(1, 1.5).rotateX(-Math.PI / 2 + 0.12), falling)
+  const lip = new Mesh(new PlaneGeometry(2.3, 1.5).rotateX(-Math.PI / 2 + 0.12), falling)
   lip.position.set(0, 0.42, 0.25)
-  const drop = new Mesh(new PlaneGeometry(1, 1.75).rotateX(-0.2), falling)
+  const drop = new Mesh(new PlaneGeometry(2.3, 1.75).rotateX(-0.2), falling)
   drop.position.set(0, -0.5, 1.15)
   fall.add(lip, drop)
   const group = new Group()
@@ -322,17 +268,20 @@ function fencesAndCourts(b) {
 }
 
 /** Street lamps: the ones seen in the photos, then one every 24 m so the whole track is lit at night. */
-const LAMPS = [[1420, 1180], [1700, 1080], [1650, 1680], [2000, 1560], [2300, 1910], [2300, 2200], [2300, 2450], [2410, 2250], [2470, 2430], [2560, 2600], [2700, 2620], [2620, 2380], [2560, 2180], [2440, 2050], [2380, 2950], [2100, 2100], [1950, 2350]]
+const LAMPS = [[1420, 1180], [1700, 1080], [1650, 1680], [2000, 1560], [2300, 1910], [2300, 2200], [2246, 2450], [2410, 2250], [2470, 2430], [2560, 2600], [2700, 2620], [2620, 2380], [2560, 2180], [2440, 2050], [2380, 2950], [2100, 2100], [1950, 2350]]
   .filter((p) => distanceTo(...toWorld(p)) > 2.4).map((p, i) => [...spot(p), i * 0.9])
 {
   const [lakeX, , lakeZ] = spot(LAKE_CENTER)
   const trunks = TREES.map(([, point]) => toWorld(point))
+  const seats = BENCHES.map(toWorld)
+  const [gym, gymEnd] = [[2250, 2340], [2330, 2660]].map(toWorld)
   for (let s = 12, side = 1; s < LENGTH - 8; s += 24, side = -side) {
     for (const lateral of [side * 2.9, side * -2.9]) {
       const p = at(s)
       const [x, z] = [p.x - p.tz * lateral, p.z + p.tx * lateral]
       const near = (list, far) => list.some(([u, v]) => Math.hypot(u - x, v - z) < far)
-      if (distanceTo(x, z) < 2.7 || Math.hypot(x - lakeX, z - lakeZ) < 9 || near(trunks, 1.5)) continue
+      if (distanceTo(x, z) < 2.7 || Math.hypot(x - lakeX, z - lakeZ) < 9 || near(trunks, 1.5) || near(seats, 1.8)) continue
+      if (x > gym[0] && x < gymEnd[0] && z > gym[1] && z < gymEnd[1]) continue
       if (!near(LAMPS.map(([u, , v]) => [u, v]), 9)) LAMPS.push([x, heightAt(x, z), z, Math.atan2(p.tx, p.tz)])
       break
     }
@@ -350,8 +299,7 @@ function lamps(b) {
 
 function furniture(b) {
   // benches, stone tables
-  const benches = [[1500, 1030, 0], [1650, 1035, 0.3], [1300, 1240, 1.4], [2300, 2260, 1.57], [2300, 2380, 1.57], [2400, 2480, 1.57], [2560, 2520, 1.2], [2510, 2400, 1.2], [2190, 1870, 0.6], [2060, 1700, 0.4], [1880, 1480, 2.6], [2660, 2580, 1.2]]
-  benches.filter(([x, z]) => distanceTo(...toWorld([x, z])) > 3).forEach(([x, z, turn]) => {
+  BENCHES.forEach(([x, z, turn]) => {
     b.from(...spot([x, z]), turn)
     b.box(0.35, 0.4, 0.5, 0xcfc7b7, [-0.7, 0.2, 0]).box(0.35, 0.4, 0.5, 0xcfc7b7, [0.7, 0.2, 0])
     for (const z of [-0.16, 0, 0.16]) b.box(1.9, 0.06, 0.13, 0xa06a3e, [0, 0.45, z])
@@ -389,8 +337,12 @@ function street(b) {
     const x = p[0] + ux * d + uz * off
     const z = p[1] + uz * d - ux * off
     b.from(x, 2.2, z, turn + spin)
-    b.box(1.7, 0.6, 4, paint, [0, 0.65, 0]).box(1.5, 0.55, 2.1, 0x2b3238, [0, 1.2, -0.15]).box(1.45, 0.1, 1.9, paint, [0, 1.5, -0.15])
-    for (const [wx, wz] of [[-0.8, 1.25], [0.8, 1.25], [-0.8, -1.25], [0.8, -1.25]]) b.tube(0.33, 0.33, 0.22, 0x1c1c1e, [wx, 0.36, wz], [0, 0, Math.PI / 2], 10)
+    b.add(new RoundedBoxGeometry(1.7, 0.58, 4, 2, 0.17), paint, [0, 0.66, 0])
+    // glass tapers up to the roof
+    b.add(new CylinderGeometry(0.86, 1.13, 0.56, 4).rotateY(Math.PI / 4), 0x27303a, [0, 1.2, -0.2], undefined, [0.98, 1, 1.42]).add(new RoundedBoxGeometry(1.2, 0.09, 1.7, 2, 0.04), paint, [0, 1.5, -0.2])
+    for (const side of [-1, 1]) b.box(0.34, 0.13, 0.05, 0xfdf6dc, [side * 0.55, 0.74, 1.99]).box(0.34, 0.13, 0.05, 0xc4271f, [side * 0.55, 0.76, -1.99]).bar([side * 0.62, 0.95, 0.62], [side * 0.6, 1.46, 0.5], 0.035, paint, 5).bar([side * 0.66, 0.95, -0.2], [side * 0.61, 1.46, -0.2], 0.04, paint, 5)
+    b.box(1.5, 0.12, 0.06, 0x3a3d42, [0, 0.45, 2]).box(1.5, 0.12, 0.06, 0x3a3d42, [0, 0.45, -2])
+    for (const [wx, wz] of [[-0.76, 1.22], [0.76, 1.22], [-0.76, -1.22], [0.76, -1.22]]) b.tube(0.33, 0.33, 0.22, 0x1c1c1e, [wx, 0.36, wz], [0, 0, Math.PI / 2], 14).tube(0.17, 0.17, 0.24, 0xb9bfc4, [wx, 0.36, wz], [0, 0, Math.PI / 2], 10)
   }
   for (let i = 0; i < 15; i++) if (Math.abs(8 + i * 7.6 - 84) > 10) car(8 + i * 7.6, -3.4, 0, cars[(i * 3) % 7])
   for (let i = 0; i < 18; i++) if (Math.abs(52 + i * 3.6 - 84) > 9) car(52 + i * 3.6, 6.2, 0.95, cars[(i * 5 + 2) % 7])
@@ -523,18 +475,26 @@ const species = {
   palm() {
     const b = new Batch()
     for (let i = 0; i < 6; i++) b.tube(0.15, 0.19, 1.05, i % 2 ? 0x8d7a62 : 0x7f6c56, [Math.sin(i * 0.35) * 0.1, 0.5 + i, 0], undefined, 7)
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2
-      const up = i % 2 ? 0.6 : 0.15
-      const at = (r, y) => [Math.sin(a) * r, 6 + y, Math.cos(a) * r]
-      const pts = [at(0.1, 0), at(1.1, 0.5 + up), at(2.1, 0.35 + up), at(2.9, -0.5 + up)]
-      for (let j = 0; j < 3; j++) {
-        const [p, q] = [pts[j], pts[j + 1]]
-        const pitch = Math.atan2(p[1] - q[1], Math.hypot(q[0] - p[0], q[2] - p[2]))
-        const mid = p.map((v, k) => (v + q[k]) / 2)
-        const leaf = new PlaneGeometry(0.75 - j * 0.16, 1.22).rotateX(-Math.PI / 2 + pitch).rotateY(a)
-        b.add(leaf, i % 2 ? 0x5e9c3f : 0x78b04a, mid)
+    const FRONDS = 13
+    for (let i = 0; i < FRONDS; i++) {
+      const a = i * 2.4
+      const up = 0.95 - (i / FRONDS) * 1.05
+      const spine = (f) => [Math.sin(a) * f * 2.9, 6.05 + f * (1.3 * up + 0.55) - f * f * (1.7 + (1 - up) * 0.5), Math.cos(a) * f * 2.9]
+      const points = []
+      const triangle = (...corners) => corners.forEach((p) => points.push(...p))
+      for (let j = 1; j < 15; j++) {
+        const f = j / 15
+        const [p, q] = [spine(f), spine(f + 0.085)]
+        const long = 0.86 * Math.sin(Math.PI * (0.16 + f * 0.8))
+        for (const side of [-1, 1]) triangle(p, q, [q[0] + Math.cos(a) * side * long + Math.sin(a) * 0.3, q[1] - long * 0.52, q[2] - Math.sin(a) * side * long + Math.cos(a) * 0.3])
       }
+      const leaf = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(points), 3))
+      leaf.computeVertexNormals()
+      // lit from above whichever way a leaflet folds
+      const n = leaf.getAttribute('normal')
+      for (let k = 0; k < n.count; k++) if (n.getY(k) < 0) n.setXYZ(k, -n.getX(k), -n.getY(k), -n.getZ(k))
+      b.add(leaf, [0x5e9c3f, 0x78b04a, 0x4f8d3a][i % 3])
+      for (let j = 0; j < 4; j++) b.bar(spine(j / 4), spine((j + 1) / 4), 0.03, 0x8aa84f, 4)
     }
     return b
   },
@@ -587,7 +547,9 @@ export function scenery() {
   town(far, windows)
   group.add(far.mesh({ cast: false }), windows.mesh({ cast: false, material: glow(0x55616b, 0xffd27a, { vertexColors: true }) }), bulbs)
   const pool = water()
-  group.add(cityHall(), trees(), pool, wires, clouds())
+  const spring = fountain()
+  group.add(cityHall(), trees(), pool, spring, wires, clouds())
+  group.userData.fountain = spring.userData.update
   group.userData.flow = pool.userData.flow
   group.userData.lamps = LAMPS
   return group

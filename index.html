@@ -23,7 +23,7 @@
 <canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt"></canvas>
 <div id="hud">
   <svg id="map" aria-hidden="true"></svg>
-  <div id="numbers"><span id="time"></span><span id="basket"></span></div>
+  <div id="numbers"><span id="time"></span><span id="far"></span><div id="list" aria-hidden="true"></div></div>
   <div id="buttons">
     <button id="sound" type="button" aria-label="Desligar o som"></button>
     <button id="pause" type="button" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
@@ -43,7 +43,7 @@
 <section id="paused" class="screen"><div class="plate big"><h2>Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button">Continuar</button></div></section>
 <section id="result" class="screen">
   <div class="plate big"><h2 id="verdict"></h2>
-    <dl><div><dt>Voltas</dt><dd id="r-laps"></dd></div><div><dt>Distância</dt><dd id="r-far"></dd></div><div><dt>Na cesta</dt><dd id="r-food"></dd></div></dl>
+    <dl><div><dt>Voltas</dt><dd id="r-laps"></dd></div><div><dt>Distância</dt><dd id="r-far"></dd></div><div><dt>Piquenique</dt><dd id="r-food"></dd></div></dl>
     <p id="record"></p>
     <ol id="ranking" class="ranking"></ol>
     <p id="note" aria-live="polite"></p>

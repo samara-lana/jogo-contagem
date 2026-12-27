@@ -3,7 +3,7 @@ import {
 } from 'three'
 import { Batch, painted, toon } from './batch.js'
 import {
-  BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, HOT_DOG, LAKE, LAKE_CENTER, OPEN_PLAZA, PARK, PETECA_COURTS, PLAY_CIRCLES, PLAYGROUND, ROADS,
+  BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, HOT_DOG, LAKE, LAKE_CENTER, OPEN_PLAZA, PARK, PETECA_COURTS, PICNIC, PLAY_CIRCLES, PLAYGROUND, ROADS,
   ROUND_PLAZA, SKATE_AREA, STREET, TERRACE, metres, toWorld,
 } from './plan.js'
 import { at, distanceTo, LENGTH, WIDTH } from './track.js'
@@ -158,6 +158,7 @@ function lawn(x, z) {
 
 /** Tufts of grass and small flowers on the lawn beside the track, where the runner sees it up close. */
 export function meadow() {
+  const blanket = toWorld(PICNIC)
   const blades = new Batch()
   for (let i = 0; i < 6; i++) {
     const a = i * 1.05
@@ -173,6 +174,7 @@ export function meadow() {
     const p = at(random() * LENGTH)
     const lateral = (random() < 0.5 ? -1 : 1) * (WIDTH / 2 + 0.3 + random() ** 1.7 * 6)
     const [x, z] = [p.x - p.tz * lateral, p.z + p.tx * lateral]
+    if (Math.hypot(x - blanket[0], z - blanket[1]) < 2.4) continue
     if (distanceTo(x, z) > WIDTH / 2 + 0.25 && lawn(x, z)) spots[i % 11 ? 0 : 1].push([x, heightAt(x, z), z, random() * 6, 0.7 + random() * 0.7])
   }
   const group = new Group()

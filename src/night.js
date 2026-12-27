@@ -29,7 +29,7 @@ export function glow(off, on, options = {}) {
   return material
 }
 
-function halo() {
+export function halo() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const c = canvas.getContext('2d')

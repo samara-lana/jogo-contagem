@@ -1,4 +1,4 @@
-import { BANDSTAND, COURTS, HOT_DOG, LAKE_CENTER, OPEN_PLAZA, PLAYGROUND, ROUND_PLAZA, SKATE_AREA, toWorld } from './plan.js'
+import { BANDSTAND, COURTS, FOUNTAIN, HOT_DOG, LAKE_CENTER, OPEN_PLAZA, PLAYGROUND, ROUND_PLAZA, SKATE_AREA, toWorld } from './plan.js'
 
 let context
 let master
@@ -45,6 +45,7 @@ const SPOTS = [
   ['skate', centre(SKATE_AREA), 74, 1.5, 1.2],
   ['court', centre(COURTS.flat()), 58, 1.2, 1.2],
   ['water', toWorld(LAKE_CENTER), 26, 1, 1],
+  ['water', toWorld(FOUNTAIN), 30, 0.7, 0.7],
   ['crowd', centre(OPEN_PLAZA), 60, 0.55, 0.55],
   ['crowd', toWorld(ROUND_PLAZA.center), 50, 0.45, 0.45],
   ['crowd', toWorld(HOT_DOG), 40, 0, 1],

@@ -1,8 +1,9 @@
 import { BufferAttribute, Color, ConeGeometry, Group } from 'three'
 import { Batch } from './batch.js'
 import { dog, person, sit, stride, trot } from './people.js'
-import { LANES, place } from './track.js'
+import { LANES, LENGTH, place } from './track.js'
 
+const pick = (list, i) => list[i % list.length]
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
 const STEEL = 0xaab3b8
 
@@ -34,7 +35,7 @@ export function cyclist(color, look) {
     .bar([0, 0.58, 0.27], [0, 0.56, -0.15], 0.022, color).bar([0, 0.24, -0.36], [0, 0.3, -0.02], 0.02, color).bar([0, 0.24, -0.36], [0, 0.56, -0.16], 0.018, color)
     .box(0.42, 0.03, 0.03, 0x33373a, [0, 0.76, 0.25]).box(0.13, 0.05, 0.2, 0x26282b, [0, 0.62, -0.17])
     .bar([0, 0.3, -0.36], [-0.2, 0.13, -0.38], 0.012, STEEL).bar([0, 0.3, -0.36], [0.2, 0.13, -0.38], 0.012, STEEL)
-  for (const side of [-1, 1]) b.ring(0.09, 0.02, 0x26282b, [side * 0.21, 0.11, -0.38], [0, Math.PI / 2, 0]).box(0.03, 0.03, 0.12, [0xe8502a, 0xf0b23a][look % 2], [side * 0.24, 0.76, 0.2])
+  for (const side of [-1, 1]) b.ring(0.09, 0.02, 0x26282b, [side * 0.21, 0.11, -0.38], [0, Math.PI / 2, 0]).box(0.03, 0.03, 0.12, pick([0xe8502a, 0xf0b23a], look), [side * 0.24, 0.76, 0.2])
   lean.add(b.mesh())
   const wheels = [0.4, -0.36].map((z) => {
     const w = wheel(0.24)
@@ -42,7 +43,7 @@ export function cyclist(color, look) {
     lean.add(w)
     return w
   })
-  const kid = person({ h: 1.08, head: 0.19, skin: look + 2, hairStyle: 'curly', hairColor: 0x2a1a14, top: [0xf3cf3c, 0xe85a7a, 0x49b27a][look % 3], bottom: 0x3d4a63, trousers: false, helmet: [0x2f7fd0, 0xe8502a, 0x7a4fb0][look % 3] })
+  const kid = person({ h: 1.08, head: 0.19, skin: look + 2, hairStyle: pick(['curly', 'long', 'short', 'pigtails'], look), hairColor: pick([0x2a1a14, 0x6b3d1e, 0x2a1a14, 0x9a5a2a, 0x2a1a14], look), top: pick([0xf3cf3c, 0xe85a7a, 0x49b27a, 0xf6f4ee, 0x6d4fa0], look), bottom: pick([0x3d4a63, 0x2f6fae, 0x24272e], look), trousers: false, helmet: pick([0x2f7fd0, 0xe8502a, 0x7a4fb0, 0xf6c645], look) })
   kid.root.position.set(0, 0.62 - kid.leg, -0.16)
   kid.body.rotation.x = 0.16
   lean.add(kid.root)
@@ -63,10 +64,10 @@ export function cyclist(color, look) {
 export function skater(look) {
   const root = new Group()
   const b = new Batch()
-  b.box(0.21, 0.03, 0.72, [0xe85a7a, 0x3aa0a0][look % 2], [0, 0.12, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, 0.4], [-0.4, 0, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, -0.4], [0.4, 0, 0])
+  b.box(0.21, 0.03, 0.72, pick([0xe85a7a, 0x3aa0a0, 0xf6c645, 0x7a4fb0, 0xe8502a], look), [0, 0.12, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, 0.4], [-0.4, 0, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, -0.4], [0.4, 0, 0])
   for (const x of [-0.08, 0.08]) for (const z of [-0.24, 0.24]) b.tube(0.045, 0.045, 0.05, 0xf4f1ea, [x, 0.05, z], [0, 0, Math.PI / 2], 8)
   root.add(b.mesh())
-  const kid = person({ h: 1.36, head: 0.2, skin: look, hairStyle: 'none', top: [0xd9d5cc, 0x23456b][look % 2], bottom: [0xc23a35, 0x2c4e86][look % 2], trousers: false, helmet: [0x3aa0c0, 0xd8d24a][look % 2] })
+  const kid = person({ h: 1.36, head: 0.2, skin: look, hairStyle: pick(['none', 'short', 'long'], look), top: pick([0xd9d5cc, 0x23456b, 0xe8842a, 0x24272e, 0x4c8f3f], look), bottom: pick([0xc23a35, 0x2c4e86, 0x3d4a63, 0x8a8578], look), trousers: false, helmet: pick([0x3aa0c0, 0xd8d24a, 0x24272e, 0xe85a7a, 0xf6f4ee], look) })
   kid.root.position.y = 0.13
   kid.root.rotation.y = Math.PI / 2
   root.add(kid.root)
@@ -77,6 +78,12 @@ export function skater(look) {
     kid.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(0, 0, (i ? 1 : -1) * (1.15 + Math.sin(a * 2) * 0.2)); elbow.rotation.x = -0.3 })
   }
   return { root, ride }
+}
+
+/** Which side is free when somebody who strolls the whole square is right beside, or 0. */
+function freeSide(o) {
+  const near = o.strollers?.find((other) => Math.abs(other.s - o.s) < 6)
+  return near ? -Math.sign(near.x) || 1 : 0
 }
 
 /*
@@ -95,7 +102,9 @@ const kinds = {
         const time = gap / (v + 3.6)
         if (time < 2.4 && !o.rang) { o.rang = true; o.play('bell') }
         const before = o.x
-        o.x = ease(o.x, LANES[time < 1.9 ? to : lane], 3.4, dt)
+        const free = freeSide(o)
+        if (free) o.fixed = LANES[free + 1]
+        o.x = ease(o.x, o.fixed ?? LANES[time < 1.9 ? to : lane], 3.4, dt)
         ride(o, dt, t, (o.x - before) / dt)
         place(root, o.s, o.x, Math.PI)
       },
@@ -155,7 +164,10 @@ const kinds = {
       update(o, dt, t) {
         o.s += 3 * dt
         const a = (t - o.born) * 1.15 + phase
-        o.x = Math.sin(a) * 1.2
+        const free = freeSide(o)
+        o.side = free || o.side
+        o.aside = ease(o.aside ?? 0, free ? 1 : 0, 3, dt)
+        o.x = Math.sin(a) * 1.2 * (1 - o.aside) + (o.side ?? 0) * 1.2 * o.aside
         ride(a)
         place(root, o.s, o.x, -Math.cos(a) * 0.55)
       },
@@ -170,6 +182,8 @@ const kinds = {
       start: (o) => { o.x = LANES[lane] },
       update(o, dt, t) {
         o.s -= 2.6 * dt
+        const free = freeSide(o)
+        if (free) o.x = ease(o.x, LANES[free + 1], 3.4, dt)
         const hop = ((t - o.born) * 0.9) % 1
         ride(1.57 + Math.sin(t * 2) * 0.3)
         place(root, o.s, o.x, Math.PI)
@@ -180,8 +194,8 @@ const kinds = {
   },
 
   // Trots in from the edge, stops in the middle to scratch, then moves on.
-  dog({ from = -1, stop = 0 }) {
-    const d = dog()
+  dog({ from = -1, stop = 0, look = 0 }) {
+    const d = dog(look)
     d.root.scale.setScalar(1.15)
     return {
       root: d.root, box: [0.42, 0.3], says: ['Au!', 'Au, au!', 'Rrrf?'],
@@ -203,10 +217,10 @@ const kinds = {
   // A ball rolls across and a child goes after it, eyes on nothing else.
   ball({ from = 1, look = 0 }) {
     const root = new Group()
-    const kid = person({ h: 1.12, head: 0.2, skin: look + 1, hairStyle: look % 2 ? 'short' : 'pigtails', top: [0x7a4fb0, 0x35a06a][look % 2], bottom: 0xe7b23a, trousers: false })
+    const kid = person({ h: 1.12, head: 0.2, skin: look + 1, hairStyle: pick(['pigtails', 'short', 'curly', 'long'], look), top: pick([0x7a4fb0, 0x35a06a, 0xe8502a, 0x2f7fd0, 0xf6f4ee], look), bottom: pick([0xe7b23a, 0x2f4f8f, 0x24272e], look), trousers: false })
     const toy = new Group()
     const b = new Batch()
-    b.ball(0.17, 0xf4f1ea).ball(0.172, 0xd9452f, [0, 0, 0], [1.01, 0.35, 1.01])
+    b.ball(0.17, 0xf4f1ea).ball(0.172, pick([0xd9452f, 0x2f7fd0, 0x35a06a], look), [0, 0, 0], [1.01, 0.35, 1.01])
     toy.add(b.mesh())
     root.add(kid.root)
     return {
@@ -227,7 +241,7 @@ const kinds = {
 
   // Small child darting between lanes with no plan at all.
   toddler({ path = [0, 1, 2, 1], look = 0 }) {
-    const kid = person({ h: 0.92, head: 0.19, skin: look + 2, hairStyle: look % 2 ? 'curly' : 'pigtails', hairColor: look % 2 ? 0x2a1a14 : 0x6b3d1e, top: [0xf08a62, 0x4fa9d8][look % 2], bottom: [0x4b6fb0, 0xe85a7a][look % 2], trousers: false })
+    const kid = person({ h: 0.92, head: 0.19, skin: look + 2, hairStyle: pick(['pigtails', 'curly', 'short'], look), hairColor: pick([0x6b3d1e, 0x2a1a14, 0x3a2016, 0x9a5a2a], look), top: pick([0xf08a62, 0x4fa9d8, 0xf6c645, 0x7a4fb0, 0x49b27a], look), bottom: pick([0x4b6fb0, 0xe85a7a, 0x3d4a63], look), trousers: false })
     return {
       root: kid.root, box: [0.3, 0.3], says: ['Hihihi!', 'Não me pega!', 'De novo!'],
       start: (o) => { o.x = LANES[path[0]] },
@@ -247,8 +261,8 @@ const kinds = {
 
   // First steps: slow, wobbly, sits down, gets up. A parent waits with open arms.
   baby({ from = -1, look = 0 }) {
-    const kid = person({ h: 0.74, head: 0.185, skin: look + 1, hairStyle: 'none', top: 0xf6d768, bottom: 0xf6f4ee, shoes: 0xf6d768, trousers: false, belly: 1.2 })
-    const parent = person({ h: 1.68, skin: look + 1, hairStyle: 'long', hairColor: 0x3a2016, top: 0x35847a, bottom: 0x3d4a63 })
+    const kid = person({ h: 0.74, head: 0.185, skin: look + 1, hairStyle: 'none', top: pick([0xf6d768, 0xf3a3b8, 0x9ad0e8], look), bottom: 0xf6f4ee, shoes: 0xf6d768, trousers: false, belly: 1.2 })
+    const parent = person({ h: 1.68, skin: look + 1, hairStyle: pick(['long', 'short', 'bun'], look), hairColor: 0x3a2016, top: pick([0x35847a, 0x4a78b5, 0xb9566a], look), bottom: 0x3d4a63 })
     return {
       root: kid.root, extra: parent.root, box: [0.34, 0.32], gentle: true, says: ['Opa! Bebê na pista!', 'Devagar, neném!'],
       start: (o) => { o.x = from * 0.75 },
@@ -296,6 +310,7 @@ const kinds = {
         // Folds as the runner goes by, or it would cover the whole screen.
         shade.scale.setScalar(Math.max(0.01, Math.min(1, (gap + 1.6) / 1.8)))
         o.s += 0.55 * dt
+        o.x = ease(o.x, (o.side ?? side) * 0.95, 0.5, dt)
         place(root, o.s, o.x)
         stride(seller, t * 5, 0.32, 0.4, 0.3)
         seller.arms.forEach(({ shoulder, elbow }) => { shoulder.rotation.set(-0.95, 0, 0); elbow.rotation.x = -0.35 })
@@ -303,32 +318,59 @@ const kinds = {
     }
   },
 
-  // Two friends side by side, deep in conversation.
+  // Whoever walks the whole square for the exercise or the chat; see STROLLS.
   walkers({ side = 1, look = 0 }) {
     const root = new Group()
-    const pair = [
-      person({ h: 1.62, skin: look, hairStyle: 'bun', hairColor: 0x4a3024, top: [0xe85a7a, 0x3aa0a0][look % 2], bottom: 0x2b2f3a, belly: 1.12 }),
-      person({ h: 1.72, skin: look + 2, hairStyle: 'short', hairColor: 0x8d8883, top: [0x4a78b5, 0xf0b23a][look % 2], bottom: 0x6a6f78, trousers: false, cap: [0xf6f4ee, 0x35847a][look % 2], belly: 1.2 }),
-    ]
-    pair.forEach((p, i) => { p.root.position.x = (i ? 1 : -1) * 0.52; root.add(p.root) })
+    const { people, pace, lean = 0.02, reach, box, says } = STROLLS[look]
+    const pair = people.map((one) => person(one))
+    const alone = pair.length === 1
+    const apart = STROLLS[look].close ? 0.3 : 0.5
+    pair.forEach((p, i) => { p.root.position.x = alone ? 0 : (i ? 1 : -1) * apart; root.add(p.root) })
+    const lane = alone ? 1.05 : 0.62
     return {
-      root, box: [0.86, 0.3], says: ['Menina, nem te conto…', 'Uai, desculpa!', 'A gente nem viu!'],
-      start: (o) => { o.x = side * 0.62 },
+      root, box: [box, 0.3], says, pace,
+      start: (o) => { o.x = side * lane },
       update(o, dt, t) {
-        o.s += 1.25 * dt
+        o.s += pace * dt
+        o.x = ease(o.x, (o.side ?? side) * lane, 0.5, dt)
         place(root, o.s, o.x)
-        pair.forEach((p, i) => { stride(p, t * 6 + i, 0.42, 0.5, 0.7); p.body.rotation.y = (i ? 1 : -1) * 0.22 })
+        pair.forEach((p, i) => {
+          stride(p, t * pace * 4.6 + (STROLLS[look].close ? 0 : i), reach, 0.45, alone ? 1.3 : 0.5)
+          p.body.rotation.set(lean, alone ? 0 : (i ? 1 : -1) * 0.22, 0)
+        })
+        // an arm round the shoulders
+        if (STROLLS[look].close) { pair[1].arms[0].shoulder.rotation.set(-0.2, 0, -1.25); pair[1].arms[0].elbow.rotation.x = -0.5 }
       },
     }
   },
 }
 
-// Metres per second along the track, used to meet the runner at the scripted spot.
-const DRIFT = { bike: -3.6, skate: 3, ollie: -2.6, popcorn: 0.55, walkers: 1.25 }
+export const OLD_COUPLE = [
+  { h: 1.56, skin: 1, hairStyle: 'bun', hairColor: 0xe9e6e0, top: 0xc9557a, bottom: 0x4a4f66, belly: 1.2, glasses: true },
+  { h: 1.66, skin: 2, hairStyle: 'short', hairColor: 0xd8d5cf, top: 0x6f9bc8, bottom: 0x8a7a62, cap: 0x7a6a55, belly: 1.3, glasses: true },
+]
 
-export function spawn(entry, now, eta, play) {
+/**
+ * The people who walk round and round. They stay on the track from lap `from` to lap `until` at their own
+ * `pace`, so the runner meets the same ones again. `hello` is what they say each time they are passed.
+ */
+export const STROLLS = [
+  { people: OLD_COUPLE, from: 0, until: 4, pace: 1.15, reach: 0.34, lean: 0.1, box: 0.86, says: ['Ô, menino! Olha a gente aqui!', 'Uai, desculpa!', 'Cuidado, meu filho!'],
+    hello: ['Bom dia, abóbora!', 'Uai, já deu a volta?', 'Esse menino não cansa!', 'De novo? Que fôlego!'], bye: 'Agora a gente vai no Toninho!' },
+  { people: [{ h: 1.68, skin: 0, hairStyle: 'bun', top: 0x3aa0a0, bottom: 0x24272e }], from: 0, until: 3, pace: 1.6, reach: 0.52, box: 0.34, says: ['Ei! Tô treinando!', 'Opa, cuidado!'], hello: ['', 'Bora, bora!', 'Você de novo!'], bye: 'Minha última volta!' },
+  { people: [{ h: 1.66, skin: 3, hairStyle: 'curly', top: 0xf6c645, bottom: 0x24272e }, { h: 1.7, skin: 4, hairStyle: 'long', hairColor: 0x6b3d1e, top: 0x7a4fb0, bottom: 0x2f4f8f }], from: 3, until: 7, pace: 1.35, reach: 0.44, box: 0.84,
+    says: ['Menina, nem te conto…', 'Ei, olha por onde anda!', 'A gente nem viu!'], hello: ['Aí eu falei pra ela…', 'Menina, e ele correndo!', 'Olha ele aí outra vez!', 'Gente, que pique!'], bye: 'Boa noite, abóbora!' },
+  { people: [{ h: 1.74, skin: 2, hairStyle: 'short', cap: 0xe8502a, top: 0x24272e, bottom: 0x8a8578, trousers: false }], from: 4, until: 8, pace: 1.7, reach: 0.52, box: 0.34, says: ['Ô, atenção aí!', 'Opa!'], hello: ['', 'Boa, garoto!', 'Voando baixo!'], bye: 'Fui, até amanhã!' },
+  { people: [{ h: 1.64, skin: 1, hairStyle: 'long', hairColor: 0x2a1a14, top: 0xe85a7a, bottom: 0x3d4a63 }, { h: 1.78, skin: 0, hairStyle: 'short', top: 0xf6f4ee, bottom: 0x2e3440 }], from: 6, until: 10, pace: 1.05, reach: 0.34, close: true, box: 0.66,
+    says: ['Ei, a gente tá namorando!', 'Que susto!'], hello: ['Que noite boa, né?', 'Ele ainda tá correndo?', 'Vai, abóbora!', 'Falta pouco!'], bye: 'Falta pouco!' },
+]
+
+// Metres per second along the track, used to meet the runner at the scripted spot.
+const DRIFT = { bike: -3.6, skate: 3, ollie: -2.6, popcorn: 0.55 }
+
+export function spawn(entry, now, eta, play, strollers = []) {
   const made = kinds[entry.kind](entry)
-  const o = { ...made, kind: entry.kind, at: entry.at, s: entry.at - (DRIFT[entry.kind] ?? 0) * eta, x: 0, born: now, pause: 0, play }
+  const o = { ...made, kind: entry.kind, at: entry.at, s: entry.at - (DRIFT[entry.kind] ?? 0) * eta, x: 0, born: now, pause: 0, play, strollers }
   made.start?.(o)
   return o
 }
@@ -336,45 +378,80 @@ export function spawn(entry, now, eta, play) {
 const any = (list) => list[Math.floor(Math.random() * list.length)]
 const side = () => any([-1, 1])
 const lane = () => any([0, 1, 2])
-const look = () => any([0, 1, 2])
-const paint = () => any([0x2f7fd0, 0xe85a7a, 0x49b27a, 0xf0b23a, 0x7a4fb0])
 
-const make = {
-  bike: () => ({ lane: lane(), to: lane(), look: look(), color: paint() }),
-  passer: () => ({ look: look(), color: paint() }),
-  crosser: () => ({ from: side(), look: look(), color: paint() }),
-  skate: () => ({ phase: Math.random() * 6, look: look() }),
-  ollie: () => ({ lane: lane(), look: look() }),
+const ways = {
+  bike: () => ({ lane: lane(), to: lane() }),
+  passer: () => ({}),
+  crosser: () => ({ from: side() }),
+  skate: () => ({ phase: Math.random() * 6 }),
+  ollie: () => ({ lane: lane() }),
   dog: () => ({ from: side(), stop: any([-1, 0, 1]) }),
-  ball: () => ({ from: side(), look: look() }),
-  toddler: () => ({ path: any([[0, 1, 2, 1], [2, 1, 0, 1], [1, 0, 1, 2]]), look: look() }),
-  baby: () => ({ from: side(), look: look() }),
-  popcorn: () => ({ side: side(), look: look() }),
-  walkers: () => ({ side: side(), look: look() }),
+  ball: () => ({ from: side() }),
+  toddler: () => ({ path: any([[0, 1, 2, 1], [2, 1, 0, 1], [1, 0, 1, 2]]) }),
+  baby: () => ({ from: side() }),
 }
-// Half of everything on the track has wheels, like on a real weekend there.
-const BAG = ['bike', 'bike', 'bike', 'passer', 'crosser', 'crosser', 'skate', 'skate', 'ollie', 'ollie', 'dog', 'ball', 'toddler', 'baby', 'popcorn', 'walkers', 'walkers', 'dog', 'toddler', 'ball']
-const OPENING = ['bike', 'walkers', 'skate', 'dog', 'crosser', 'popcorn', 'ollie']
+const PAINT = [0x2f7fd0, 0xe85a7a, 0x49b27a, 0xf0b23a, 0x7a4fb0, 0xe8502a]
 
-/** Everything met on the way, dealt one at a time for as long as the run lasts. */
-export function dealer(speedAt) {
-  let at = 34
-  let bag = [...OPENING]
-  let last = ''
-  let count = 0
-  return () => {
-    if (!bag.length) bag = [...BAG].sort(() => Math.random() - 0.5)
-    let i = bag.findIndex((kind) => kind !== last)
-    if (i < 0) i = 0
-    const [kind] = bag.splice(i, 1)
+/*
+ * Who is in the square. `home` is the share of the lap where someone plays, `first` the metres where
+ * someone who goes round is first met. The same people stay for a few laps, then others take their place.
+ */
+const CAST = [
+  { kind: 'bike', first: 36 }, { kind: 'bike', first: 205 }, { kind: 'skate', first: 92 },
+  { kind: 'crosser', home: 0.045 }, { kind: 'dog', home: 0.13, stays: true }, { kind: 'toddler', home: 0.27 }, { kind: 'ball', home: 0.34 },
+  { kind: 'baby', home: 0.41, byDay: true }, { kind: 'skate', home: 0.5 }, { kind: 'dog', home: 0.62, stays: true }, { kind: 'passer', home: 0.74 },
+  { kind: 'ollie', home: 0.86 }, { kind: 'ollie', home: 0.94 },
+]
+/** Laps at which the faces change. */
+const SHIFTS = [3, 6]
+export const shiftAt = (s) => SHIFTS.filter((lap) => s / LENGTH >= lap).length
+
+/**
+ * Deals who is met next, for as long as the run lasts. Whoever goes round is due again where their pace and
+ * the runner's put them; whoever plays in one spot is due there every lap. `meetings` are the places where the
+ * runner will reach somebody already strolling: nobody else is dealt on top of them.
+ */
+export function dealer(speedAt, from = 0) {
+  let at = from + 34
+  const laps = Math.floor(from / LENGTH)
+  const due = CAST.map(({ home, first }) => (home === undefined ? from + first : (laps + home) * LENGTH))
+  const again = (i, met) => {
+    const { kind, home } = CAST[i]
+    if (home !== undefined) return due[i] + LENGTH
+    const v = speedAt(met + LENGTH / 2)
+    return met + (LENGTH * v) / (v - DRIFT[kind])
+  }
+  return (meetings = []) => {
     const v = speedAt(at)
     // Seconds between obstacles, from relaxed to breathless.
-    const beat = Math.max(1.02, 2.2 - count * 0.0125)
-    if (kind === 'passer') at += v * 1.1
-    const entry = { at, kind, ...make[kind]() }
+    const beat = Math.max(1.02, 2.2 - at * 0.00046)
+    const clear = (before, after) => {
+      for (let moved = true; moved;) {
+        moved = false
+        for (const m of meetings) if (at > m - v * before && at < m + v * after) { at = m + v * after + 0.01; moved = true }
+      }
+    }
+    const space = Math.max(1, beat * 0.75)
+    clear(space, space)
+    const shift = shiftAt(at)
+    let next = -1
+    CAST.forEach((one, i) => {
+      while (due[i] < at - 40) due[i] = again(i, due[i])
+      if (due[i] < at + 16 && !(one.byDay && shift > 1) && (next < 0 || due[i] < due[next])) next = i
+    })
+    let kind = 'passer'
+    let look = shift * 2
+    if (next >= 0) {
+      ({ kind } = CAST[next])
+      look = CAST[next].stays ? next : shift * 2 + CAST.slice(0, next).filter((one) => one.kind === kind).length
+      due[next] = again(next, CAST[next].home === undefined ? at : due[next])
+    }
+    if (kind === 'passer') {
+      at += v * 1.1
+      clear(space + 1.1, space + 1.3)
+    }
+    const entry = { at, kind, look, color: pick(PAINT, look + (kind === 'crosser' ? 3 : kind === 'passer' ? 5 : 0)), ...ways[kind]() }
     at += v * (kind === 'passer' ? beat + 1.3 : beat + Math.random() * 0.25)
-    last = kind
-    count++
     return { ...entry, next: at }
   }
 }

@@ -1,6 +1,7 @@
-import { Color, Group, SphereGeometry, TorusGeometry } from 'three'
+import { Color, Group, Mesh, SphereGeometry, TorusGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { Batch } from './batch.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Batch, painted } from './batch.js'
 
 const SKIN = [0x8a5638, 0xc68a5e, 0xe3ad82, 0x6b4129, 0xf0c39c]
 const pick = (list, i) => list[i % list.length]
@@ -37,7 +38,7 @@ function hair(b, style, color, r, y, covered) {
   }
 }
 
-function face(b, r, y, tone, hairColor, grown) {
+function face(b, r, y, tone, hairColor, grown, glasses) {
   const skin = new Color(tone)
   const lip = skin.clone().multiplyScalar(0.55).lerp(new Color(0xa03530), 0.45)
   const blush = skin.clone().lerp(new Color(0xe8604a), 0.32)
@@ -50,6 +51,10 @@ function face(b, r, y, tone, hairColor, grown) {
     b.pill(r * 0.032, r * 0.17, hairColor, [x, y + r * 0.31, r * 0.905], [0, 0, Math.PI / 2 - side * 0.14])
     b.ball(r * 0.15, blush, [side * r * 0.58, y - r * 0.24, r * 0.735], [1, 0.7, 0.35], 10)
     b.ball(r * 0.19, tone, [side * r * 0.98, y - r * 0.03, -r * 0.02], [0.55, 1.1, 0.8], 10)
+  }
+  if (glasses) {
+    for (const side of [-1, 1]) b.ring(r * 0.235, r * 0.026, 0x3a3230, [side * r * 0.37, y + r * 0.01, r * 0.96], [0, side * 0.2, 0]).bar([side * r * 0.58, y + r * 0.05, r * 0.9], [side * r * 1.02, y + r * 0.08, r * 0.05], r * 0.024, 0x3a3230, 5)
+    b.bar([-r * 0.15, y + r * 0.04, r * 1.02], [r * 0.15, y + r * 0.04, r * 1.02], r * 0.024, 0x3a3230, 5)
   }
   b.ball(r * 0.115, skin.clone().multiplyScalar(0.94), [0, y - r * 0.13, r * 0.97], [1.05, 0.85, 0.8], 10)
   b.ring(r * 0.2, r * 0.034, lip, [0, y - r * 0.3, r * 0.885], [0.3, 0, Math.PI + 0.35], Math.PI - 0.7)
@@ -80,7 +85,7 @@ function limb(sections) {
 /** A jointed cartoon person facing +z. `h` is the height, `head` the head radius. */
 export function person({
   h = 1.7, head = 0.2, skin = 1, hairStyle = 'short', hairColor = 0x2a1a14, top = 0x3b6ea5, bottom = 0x2e3440, shoes = 0xf4f1ea,
-  sleeve = true, trousers = true, cap = null, helmet = null, stripe = null, belly = 1, bare = false,
+  sleeve = true, trousers = true, cap = null, helmet = null, stripe = null, belly = 1, bare = false, glasses = false,
 } = {}) {
   const tone = pick(SKIN, skin)
   const leg = (h - head * 2) * 0.47
@@ -104,7 +109,7 @@ export function person({
   if (bare) b.ball(head, tone, [0, y, 0], [0.5, 0.5, 0.5], 8)
   else {
     b.ball(head, tone, [0, y, 0], [1, 1.05, 0.97], 22).ball(head * 0.62, tone, [0, y - head * 0.42, head * 0.2], [1.12, 0.95, 1], 14)
-    face(b, head, y, tone, hairColor === 0x2a1a14 ? 0x2a1a14 : hairColor, h > 1.45)
+    face(b, head, y, tone, hairColor === 0x2a1a14 ? 0x2a1a14 : hairColor, h > 1.45, glasses)
     hair(b, hairStyle, hairColor, head, y, cap ?? helmet)
     headgear(b, head, y, cap, helmet)
   }
@@ -140,6 +145,17 @@ export function person({
     return { hip, knee }
   })
   return { root, body, arms, legs, leg, torso, head: y, phase: 0 }
+}
+
+/** Everyone in `people` merged into one still mesh, so a long queue costs one draw. */
+export function still(people) {
+  const parts = people.flatMap(({ root }) => {
+    root.updateMatrixWorld(true)
+    const list = []
+    root.traverse((o) => { if (o.isMesh) list.push(o.geometry.clone().applyMatrix4(o.matrixWorld)) })
+    return list
+  })
+  return new Mesh(mergeGeometries(parts), painted)
 }
 
 /** Walk or run cycle. `reach` is the leg swing in radians, `lift` the knee bend. */
@@ -201,9 +217,8 @@ export function runner() {
   return p
 }
 
-export function dog() {
-  const fur = 0xc98440
-  const dark = 0x8e5524
+export function dog(look = 0) {
+  const [fur, dark] = pick([[0xc98440, 0x8e5524], [0xf0e8da, 0x4a3a30]], look)
   const root = new Group()
   const b = new Batch()
   b.pill(0.13, 0.36, fur, [0, 0.42, 0], [Math.PI / 2, 0, 0])

@@ -1,21 +1,10 @@
 import { Mesh, MeshBasicMaterial, SphereGeometry, Group } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { Batch, painted, toon } from './batch.js'
+import { Batch, toon } from './batch.js'
 import { heightAt } from './ground.js'
-import { person } from './people.js'
+import { OLD_COUPLE } from './obstacles.js'
+import { person, still } from './people.js'
 import { HOT_DOG, STREET, toWorld } from './plan.js'
 import { sign } from './scenery.js'
-
-/** Everyone in `people` merged into one still mesh, so a long queue costs one draw. */
-function still(people) {
-  const parts = people.flatMap(({ root }) => {
-    root.updateMatrixWorld(true)
-    const list = []
-    root.traverse((o) => { if (o.isMesh) list.push(o.geometry.clone().applyMatrix4(o.matrixWorld)) })
-    return list
-  })
-  return new Mesh(mergeGeometries(parts), painted)
-}
 
 const QUEUE = [
   { h: 1.74, skin: 1, top: 0xf2efe6, bottom: 0x3f5f8f }, { h: 1.62, skin: 2, hairStyle: 'long', top: 0x7a4f86, bottom: 0x9b7348, trousers: false },
@@ -101,6 +90,16 @@ export function hotDog() {
   })
   Batch.coarse = false
   group.add(still([helper, ...line]))
+  // The old couple comes here once they stop walking.
+  const couple = still(OLD_COUPLE.map((look, i) => {
+    const p = person(look)
+    p.root.position.set(1.05 + 24 * 0.7 + i * 0.1, 0, 0.75 + i * 0.62)
+    p.root.rotation.y = -Math.PI / 2 + (i ? 0.45 : -0.45)
+    return p
+  }))
+  couple.visible = false
+  group.add(couple)
+  group.userData.couple = couple
   group.userData.update = (t) => {
     toninho.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.x = -0.75 - Math.sin(t * 5 + i * 2.4) * 0.22; elbow.rotation.x = -0.75 })
   }

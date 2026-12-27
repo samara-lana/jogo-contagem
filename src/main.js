@@ -7,13 +7,15 @@ import { fastest, speedAt } from '../server/pace.js'
 import { audio } from './audio.js'
 import { Batch, toon } from './batch.js'
 import { board } from './board.js'
-import { FOODS, food } from './food.js'
+import { FOODS, food, NAMES } from './food.js'
 import { ground, heightAt, meadow, trackMesh } from './ground.js'
 import { hotDog } from './hotdog.js'
 import { evening } from './night.js'
-import { cyclist, dealer, skater, spawn } from './obstacles.js'
+import { cyclist, dealer, shiftAt, skater, spawn, STROLLS } from './obstacles.js'
 import { person, runner, sit, stride } from './people.js'
-import { BUST, CITY_HALL, metres, PICNIC, ROUND_PLAZA, SKATE_BOWL, toWorld } from './plan.js'
+import { CITY_HALL, FOUNTAIN, metres, PICNIC, ROUND_PLAZA, SKATE_BOWL, toWorld } from './plan.js'
+import { playing } from './play.js'
+import { resting } from './resting.js'
 import { scenery } from './scenery.js'
 import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
 
@@ -52,7 +54,9 @@ const sky = evening(scene, skylight, sun, world.userData.lamps)
 let hours = 0
 
 const stand = hotDog()
-scene.add(stand)
+const players = playing()
+const sitters = resting()
+scene.add(stand, players, sitters)
 // One lamp keeps the track ahead readable at night; the other lights the cart, then the picnic.
 const ahead = new PointLight(0xffd9a0, 0, 26, 1.6)
 const warm = new PointLight(0xffb84d, 0, 24, 1.4)
@@ -114,7 +118,7 @@ const eaters = []
 Batch.coarse = true
 const riders = [
   [cyclist, [0x2f7fd0, 0], ROUND_PLAZA.center, 7.4, 3.4, 0], [cyclist, [0xe85a7a, 1], ROUND_PLAZA.center, 5.6, 3, 2.6],
-  [cyclist, [0x49b27a, 2], BUST, 5.2, 3.2, 1], [skater, [1], BUST, 7.2, -3, 4],
+  [cyclist, [0x49b27a, 2], FOUNTAIN, 5.6, 3.2, 1], [skater, [1], FOUNTAIN, 7.4, -3, 4],
   ...SKATE_BOWL.map(([x, z, radius], i) => [skater, [i], [x, z], metres(radius) * 1.3, 3.4, i * 2]),
 ].map(([build, look, centre, radius, speed, phase]) => {
   const { root, ride } = build(...look)
@@ -142,12 +146,7 @@ function popcornBurst(origin) {
   for (let i = 0; i < 40; i++) pops.push({ p: origin.clone().setY(1.2), v: new Vector3((Math.random() - 0.5) * 4, 2.5 + Math.random() * 3, (Math.random() - 0.5) * 4) })
 }
 
-const PLACES = [
-  [0.02, 'Prefeitura de Contagem'], [0.2, 'Busto do Tancredo Neves'], [0.3, 'Playground'], [0.475, 'Quadras'],
-  [0.675, 'Fonte e cascata'], [0.8, 'Coreto'], [0.9, 'Pista de skate'],
-]
-
-const game = { state: 'loading', t: 0, s: 0, x: 0, lane: 1, v: 0, time: 0, basket: [], phase: 0, live: [], food: [], shown: -1, finish: 0, fall: 0 }
+const game = { state: 'loading', t: 0, s: 0, x: 0, lane: 1, v: 0, time: 0, basket: [], phase: 0, live: [], strollers: [], food: [], lap: 0, finish: 0, fall: 0 }
 
 function setState(state) {
   game.state = state
@@ -157,10 +156,79 @@ function setState(state) {
 function clearRun() {
   for (const o of game.live) { scene.remove(o.root); if (o.extra) scene.remove(o.extra) }
   for (const f of game.food) scene.remove(f.mesh)
-  Object.assign(game, { s: 0, x: 0, lane: 1, v: 0, time: 0, basket: [], live: [], food: [], shown: -1, finish: 0, fall: 0, deal: dealer(speedAt) })
-  game.next = game.deal()
+  const from = Math.min(preview ?? 0, LAPS - 0.25) * LENGTH
+  Object.assign(game, { s: from, x: 0, lane: 1, v: 0, time: 0, basket: [], live: [], strollers: [], food: [], fed: from - 60, lap: Math.floor(from / LENGTH), finish: 0, fall: 0, deal: dealer(speedAt, from) })
+  STROLLS.forEach((stroll) => { stroll.gone = false })
+  stand.userData.couple.visible = from >= OPENS * LENGTH
+  if (preview === LAPS) { game.basket = [...FOODS]; game.next = { at: Infinity } } else {
+    // The popcorn seller pushes his cart round the square the whole time.
+    enter({ kind: 'popcorn', look: 0, side: 1 }, from + 296)
+    strollIn(from + 62)
+    game.next = game.deal(meetings())
+  }
+  drawList()
   girl.body.rotation.set(0, 0, 0)
   girl.legs.concat(girl.arms).forEach((part) => Object.values(part).forEach((g) => g.rotation.set(0, 0, 0)))
+}
+
+// ---- people who keep walking round, met again and again
+
+const PACE = { popcorn: 0.55 }
+
+function enter(entry, s) {
+  const o = spawn({ ...entry, at: s }, game.t, 0, (name) => audio.play(name))
+  Object.assign(o, { stroller: true, stroll: STROLLS[entry.look], met: 0, pace: PACE[entry.kind] ?? o.pace, side: entry.side })
+  if (entry.kind === 'popcorn') o.stroll = { until: LAPS + 1, hello: ['Olha a pipoca!', '', 'Pipoca quentinha!', '', ''] }
+  scene.add(o.root)
+  game.live.push(o)
+  game.strollers.push(o)
+  return o
+}
+
+/** Brings in whoever is due by now, `first` metres into the run or else out of sight, never where two would meet. */
+function strollIn(first) {
+  const lap = game.s / LENGTH
+  STROLLS.forEach((stroll, look) => {
+    if (stroll.gone || lap < stroll.from || lap >= stroll.until - 0.6 || game.strollers.some((o) => o.stroll === stroll)) return
+    const left = ((stroll.until - lap) * LENGTH) / speedAt(game.s + LENGTH)
+    for (let s = first ?? game.s + 135; s < game.s + LENGTH - 15; s += 9) {
+      const free = game.strollers.every((o) => {
+        const gap = (((s - o.s) % LENGTH) + LENGTH) % LENGTH
+        const later = gap + (stroll.pace - o.pace) * left
+        return Math.min(gap, later) > 30 && Math.max(gap, later) < LENGTH - 30
+      })
+      if (free) return enter({ kind: 'walkers', look, side: Math.random() < 0.5 ? -1 : 1 }, s)
+    }
+  })
+}
+
+/** Where on the run each of them will be reached. */
+const meetings = () => game.strollers.map((o) => {
+  const gap = o.s - game.s
+  const v = speedAt(game.s + gap / 2)
+  return game.s + (gap * v) / (v - o.pace)
+})
+
+/** Passed: the same people are now a whole lap ahead, still walking, unless it was time to go. */
+function passed(o) {
+  o.met++
+  if (game.s / LENGTH >= o.stroll.until - 0.05) {
+    o.stroll.gone = true
+    game.strollers = game.strollers.filter((other) => other !== o)
+    if (o.stroll === STROLLS[0]) stand.userData.couple.visible = true
+    return false
+  }
+  o.s += LENGTH
+  o.greeted = o.heard = false
+  if (Math.random() < 0.5) o.side = -o.side
+  return true
+}
+
+function greet(o) {
+  o.greeted = true
+  const { hello, bye, until } = o.stroll
+  const words = bye && (o.s + 5) / LENGTH >= until - 0.05 ? bye : hello[o.met % hello.length]
+  if (words) say(words, o.root.position, o.root)
 }
 
 let placeTimer
@@ -173,7 +241,9 @@ function showPlace(name) {
 
 let bubbleTimer
 const anchor = new Vector3()
-function say(text, position) {
+let speaker = null
+function say(text, position, who = null) {
+  speaker = who
   anchor.copy(position).setY(2.1)
   $('bubble').textContent = text
   $('bubble').classList.add('show')
@@ -193,7 +263,7 @@ function start() {
   audio.unlock()
   clearRun()
   hours = 0
-  board.begin()
+  if (preview === null) board.begin()
   setState('running')
   hint(phone ? 'Deslize o dedo para desviar' : 'Use ← e → para desviar', 3600)
 }
@@ -234,27 +304,32 @@ function advance(dt) {
 
   while (game.next.at - game.s < sight(game.v) && game.next.at < GOAL - 14) {
     const entry = game.next
-    const o = spawn(entry, game.t, (entry.at - game.s) / cruise, (name) => audio.play(name))
-    game.next = game.deal()
+    const o = spawn(entry, game.t, (entry.at - game.s) / cruise, (name) => audio.play(name), game.strollers)
+    game.next = game.deal(meetings())
     scene.add(o.root)
     if (o.extra) scene.add(o.extra)
     game.live.push(o)
-    if (entry.next < GOAL - 14) {
-      const kind = FOODS[Math.floor(Math.random() * FOODS.length)]
+    // One thing for the picnic every now and then, until the basket has one of each.
+    const missing = FOODS.filter((kind) => !game.basket.includes(kind))
+    if (missing.length && !game.food.length && entry.next < GOAL - 14 && entry.at - game.fed > 120) {
+      const kind = missing[Math.floor(Math.random() * missing.length)]
       const spot = { s: (entry.at + entry.next) / 2 + 1, lane: Math.floor(Math.random() * 3), kind, mesh: food(kind) }
-      spot.mesh.scale.setScalar(1.7)
+      game.fed = spot.s
+      spot.mesh.scale.setScalar(1.9)
       place(spot.mesh, spot.s, LANES[spot.lane])
       scene.add(spot.mesh)
       game.food.push(spot)
     }
   }
+  strollIn()
 
   for (const o of game.live) {
     const gap = o.s - game.s
     if (Math.abs(gap) < o.box[1] + 0.12 && Math.abs(o.x - game.x) < o.box[0] + 0.12) return crash(o)
+    if (o.stroller && !o.greeted && gap > 0 && gap < Math.max(12, game.v * 1.15)) greet(o)
   }
   game.live = game.live.filter((o) => {
-    if (o.s - game.s > -9) return true
+    if (o.s - game.s > -9 || (o.stroller && passed(o))) return true
     scene.remove(o.root)
     if (o.extra) scene.remove(o.extra)
     return false
@@ -264,9 +339,8 @@ function advance(dt) {
     if (Math.abs(gap) < 0.7 && Math.abs(LANES[f.lane] - game.x) < 0.62) {
       game.basket.push(f.kind)
       audio.play('pick')
-      $('basket').classList.remove('up')
-      void $('basket').offsetWidth
-      $('basket').classList.add('up')
+      drawList(f.kind)
+      if (FOODS.every((kind) => game.basket.includes(kind))) { showPlace('Cesta completa!'); audio.play('lap') }
       scene.remove(f.mesh)
       return false
     }
@@ -274,14 +348,11 @@ function advance(dt) {
     return true
   })
 
-  const lapped = game.s / LENGTH
-  const lap = Math.floor(lapped)
-  // The places introduce themselves on the first lap; after that only the laps count.
-  const index = lap ? PLACES.length + lap - 1 : PLACES.filter(([u]) => u <= lapped).length - 1
-  if (index > game.shown && lap < LAPS) {
-    game.shown = index
-    showPlace(!lap ? PLACES[index][1] : lap === LAPS - 1 ? 'Última volta!' : lap === OPENS ? 'Olha o Toninho! O hot dog abriu' : `Volta ${lap + 1}: mais rápido!`)
-    if (lap) audio.play('lap')
+  const lap = Math.floor(game.s / LENGTH)
+  if (lap > game.lap && lap < LAPS) {
+    game.lap = lap
+    showPlace(lap === LAPS - 1 ? 'Última volta!' : lap === OPENS ? 'Olha o Toninho! O hot dog abriu' : `Volta ${lap + 1}: mais rápido!`)
+    audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
 }
@@ -291,9 +362,10 @@ function arrive() {
   game.from = girl.root.position.clone()
   audio.play('finish')
   $('place').classList.remove('show')
+  $('hint').classList.remove('show')
   picnic.children.forEach((item) => { if (item.userData.kind) item.visible = game.basket.includes(item.userData.kind) })
   for (const o of game.live) { scene.remove(o.root); if (o.extra) scene.remove(o.extra) }
-  game.live = []
+  game.live = game.strollers = []
   setState('arriving')
 }
 
@@ -306,13 +378,22 @@ function showResult() {
   $('verdict').textContent = won ? 'Dez voltas!' : VERDICTS.find(([limit]) => game.s / LENGTH < limit)[1]
   $('r-laps').textContent = `${laps}/${LAPS}`
   $('r-far').textContent = `${metres.toLocaleString('pt-BR')} m`
-  $('r-food').textContent = game.basket.length
-  const best = Number(localStorage.getItem('best-metres')) || 0
-  $('record').textContent = won ? `Chegou pro piquenique em ${clock(game.time)}.` : metres > best ? (best ? `Novo recorde! O anterior era ${best.toLocaleString('pt-BR')} m.` : 'Primeiro recorde registrado.') : `Seu recorde é ${best.toLocaleString('pt-BR')} m.`
-  if (metres > best) localStorage.setItem('best-metres', metres)
+  $('r-food').textContent = `${game.basket.length}/${FOODS.length}`
   setState('result')
-  game.score = [metres, Math.max(game.time, fastest(metres))]
   $('ranking').replaceChildren()
+  if (preview !== null) {
+    $('join').hidden = $('rename').hidden = true
+    $('record').textContent = won ? 'É assim que termina para quem completa as 10 voltas.' : ''
+    $('note').textContent = 'Você começou do meio, então esta não vale para o placar.'
+    preview = null
+    history.replaceState(null, '', location.pathname)
+    return
+  }
+  const missing = FOODS.filter((kind) => !game.basket.includes(kind)).map((kind) => NAMES[kind])
+  const best = Number(localStorage.getItem('best-metres')) || 0
+  $('record').textContent = won ? `Chegou pro piquenique em ${clock(game.time)}${missing.length ? `. Faltou ${missing.join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : ' com a cesta completa!'}` : metres > best ? (best ? `Novo recorde! O anterior era ${best.toLocaleString('pt-BR')} m.` : 'Primeiro recorde registrado.') : `Seu recorde é ${best.toLocaleString('pt-BR')} m.`
+  if (metres > best) localStorage.setItem('best-metres', metres)
+  game.score = [metres, Math.max(game.time, fastest(metres))]
   $('nickname').value = board.name
   if (board.name) submit(board.name)
   else askName('Coloque um apelido para entrar no placar')
@@ -380,6 +461,45 @@ $('open-board').onclick = async () => {
   if (!answer.error) drawRanking($('all'), answer, 10)
 }
 $('close-board').onclick = () => setState('title')
+
+// ---- the picnic list on screen
+
+const list = $('list')
+const icons = {}
+/** Photographs each food once, so the list shows the same things that are on the track. */
+function drawIcons() {
+  const size = 96
+  const set = new Scene()
+  set.add(new HemisphereLight(0xffffff, 0xb8b0a0, 2.4))
+  const lamp = new DirectionalLight(0xffffff, 2)
+  lamp.position.set(1, 2, 3)
+  const lens = new PerspectiveCamera(24, 1, 0.1, 10)
+  lens.position.set(0.5, 0.55, 1.75)
+  lens.lookAt(0, 0.03, 0)
+  set.add(lamp)
+  set.background = new Color(0x123e7c)
+  renderer.setPixelRatio(1)
+  renderer.setSize(size, size, false)
+  for (const kind of FOODS) {
+    const item = food(kind)
+    item.rotation.y = kind === 'cake' ? 0.5 : 0
+    set.add(item)
+    renderer.render(set, lens)
+    set.remove(item)
+    const icon = document.createElement('canvas')
+    icon.width = icon.height = size
+    icon.getContext('2d').drawImage(renderer.domElement, 0, 0)
+    icons[kind] = icon
+    list.append(icon)
+  }
+}
+
+function drawList(just) {
+  for (const kind of FOODS) {
+    icons[kind].classList.toggle('got', game.basket.includes(kind))
+    icons[kind].classList.toggle('up', kind === just)
+  }
+}
 
 // ---- what is drawn each frame
 
@@ -461,24 +581,27 @@ function frameFinish(dt) {
   game.finish += dt
   const f = Math.min(1, game.finish / 1.5)
   const p = picnic.position
-  const seat = new Vector3(p.x + 0.1, p.y, p.z - 1.65)
+  const seat = new Vector3(p.x + 0.08, p.y, p.z + 1.72)
   girl.root.visible = true
   if (f < 1) {
-    girl.root.position.lerpVectors(game.from, seat, f)
-    girl.root.rotation.y = Math.atan2(seat.x - game.from.x, seat.z - game.from.z)
+    // round the blanket to the free place on the far side
+    const bend = new Vector3(p.x + 3, p.y, p.z + 1.2)
+    const before = girl.root.position.clone()
+    girl.root.position.set(...['x', 'y', 'z'].map((k) => game.from[k] * (1 - f) ** 2 + 2 * bend[k] * f * (1 - f) + seat[k] * f * f))
+    girl.root.rotation.y = Math.atan2(girl.root.position.x - before.x, girl.root.position.z - before.z)
     game.phase += dt * 11
     stride(girl, game.phase, 0.8, 1.2, 1.4)
   } else {
     girl.root.position.copy(seat)
-    girl.root.rotation.y = ease(girl.root.rotation.y, 0.0, 6, dt)
+    girl.root.rotation.y = Math.PI
     sit(girl)
     girl.body.rotation.set(0, 0, 0)
     girl.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(-0.4, 0, (i ? 1 : -1) * (2.3 + Math.sin(game.t * 9) * 0.3) * (game.finish < 3.4 ? 1 : 0.16)); elbow.rotation.x = -0.3 })
   }
   const drift = Math.sin(game.t * 0.2) * 0.5
   const wide = camera.aspect > 1
-  wantedEye.set(p.x - 0.9 + drift, p.y + (wide ? 2.6 : 4.4), p.z - (wide ? 6.4 : 11))
-  wantedLook.set(p.x + (wide ? -2 : 0.5), p.y + (wide ? 0.9 : -0.5), p.z + 2)
+  wantedEye.set(p.x - 0.7 + drift, p.y + (wide ? 2.6 : 3.5), p.z - (wide ? 6.4 : 8.2))
+  wantedLook.set(p.x + (wide ? -2 : 0.15), p.y + (wide ? 0.9 : -1.75), p.z + 2)
   eye.lerp(wantedEye, 1 - Math.exp(-2.6 * dt))
   look.lerp(wantedLook, 1 - Math.exp(-3 * dt))
   if (game.state === 'arriving' && game.finish > 2.9) showResult()
@@ -498,7 +621,7 @@ function drawPops(dt) {
 
 function drawHud() {
   $('time').textContent = `Volta ${Math.min(LAPS, Math.floor(game.s / LENGTH) + 1)}/${LAPS}`
-  $('basket').textContent = `${Math.floor(game.s).toLocaleString('pt-BR')} m`
+  $('far').textContent = `${Math.floor(game.s).toLocaleString('pt-BR')} m`
   const u = (game.s % LENGTH) / LENGTH
   const [x, z] = [at(game.s).x, at(game.s).z]
   dot.setAttribute('cx', x)
@@ -544,6 +667,11 @@ function step(dt) {
   hours = ease(hours, ['title', 'board'].includes(game.state) ? 0 : Math.min(LAPS, game.s / LENGTH), 4, dt)
   sky.set(hours)
   listen()
+  const runnerAt = game.state === 'title' || game.state === 'board' ? girl.root.position : at(game.s)
+  const shift = shiftAt(game.s)
+  players.userData.update(game.t, shift, runnerAt)
+  sitters.userData.update(shift, runnerAt)
+  world.userData.fountain(game.t, sky.dark)
   stand.visible = hours > OPENS - 0.5
   if (stand.visible) stand.userData.update(game.t)
   if (game.state === 'running') {
@@ -580,12 +708,12 @@ function render() {
   const front = at(game.s + 1)
   ahead.position.set(front.x, 4.6, front.z)
   ahead.intensity = sky.dark * 42
-  if (game.finish) warm.position.copy(picnic.position).add(new Vector3(-0.4, 2.2, -1.2))
+  if (game.finish) warm.position.copy(picnic.position).add(new Vector3(-0.6, 2.3, -1.6))
   else stand.localToWorld(warm.position.set(4, 3, 3))
-  warm.intensity = game.finish || stand.visible ? sky.dark * 36 : 0
+  warm.intensity = game.finish || stand.visible ? sky.dark * (game.finish ? 13 : 36) : 0
   renderer.render(scene, camera)
   if ($('bubble').classList.contains('show')) {
-    const p = anchor.clone().project(camera)
+    const p = (speaker ? anchor.copy(speaker.position).setY(2.1) : anchor).clone().project(camera)
     const half = $('bubble').offsetWidth / 2
     const x = Math.min(innerWidth - half - 12, Math.max(half + 12, (p.x * 0.5 + 0.5) * innerWidth))
     const y = Math.min(innerHeight * 0.62, Math.max(190, (0.5 - p.y * 0.5) * innerHeight))
@@ -658,9 +786,9 @@ addEventListener('keydown', (e) => {
 })
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
 
-const speaker = (muted) => `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/>${muted ? '<path d="m15 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4"/>' : '<path d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2"/>'}</svg>`
+const speakerIcon = (muted) => `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/>${muted ? '<path d="m15 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4"/>' : '<path d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2"/>'}</svg>`
 function drawSpeaker() {
-  $('sound').innerHTML = speaker(audio.muted)
+  $('sound').innerHTML = speakerIcon(audio.muted)
   $('sound').setAttribute('aria-label', audio.muted ? 'Ligar o som' : 'Desligar o som')
 }
 drawSpeaker()
@@ -670,8 +798,19 @@ $('resume').onclick = resume
 $('start').onclick = start
 $('again').onclick = start
 
+// `#volta5` starts on the fifth lap and `#fim` just before the picnic, to look around; neither counts.
+let preview = null
+function readPreview() {
+  const lap = location.hash.match(/^#volta(\d+)$/)
+  preview = location.hash === '#fim' ? LAPS : lap ? Math.min(LAPS, Math.max(1, Number(lap[1]))) - 1 : null
+  $('start').textContent = preview === LAPS ? 'Ver o final' : preview === null ? 'Correr' : `Correr da volta ${preview + 1}`
+}
+addEventListener('hashchange', () => { if (location.hash !== '#playtest') { readPreview(); setState('title') } })
+readPreview()
+
+drawIcons()
 resize()
 setState('title')
 requestAnimationFrame(loop)
 
-if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look, sky, stand, LENGTH, world, audio, trackAt: at, raycaster: () => new Raycaster(), spawn }
+if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look, sky, stand, LENGTH, world, audio, trackAt: at, meetings, food, FOODS, picnic, raycaster: () => new Raycaster(), spawn }

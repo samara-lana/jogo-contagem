@@ -13,7 +13,14 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 - The coat of arms on city hall is a plain blue shield on purpose, and no character is copied from the city's Turma do Contagito, whose drawings belong to the city and its artists. The runner is our own pumpkin-headed kid, after the town's old name, Contagem das Abóboras.
 
 - Night falls over the first five laps, and Toninho's hot dog cart opens at dusk. The cart (steel, yellow scalloped awning, a long queue along the railing) follows an October 2012 photo on receitas.globo.com; it stands on the pavement behind the railing.
-- The waterfall starts at the track's edge and drops away from it into a pool below, so from the track only its top shows. No close photo of it was found.
+- The tiled fountain in the open plaza: its place is the square basin in the satellite image, its shape comes from a visitor's photo on TripAdvisor and city hall's photo published with the reopening (April 2025), where it runs and is lit blue.
+- The bust of Tancredo Neves stands where a small object shows in the satellite image; that is a guess.
+- The lime and navy gym, and the playground toys, follow city hall's photos from the 2025 works.
+- The waterfall starts at the track's edge and drops away from it into a pool below, so from the track only its top shows. The brown granite follows a visitor's photo taken from the other side.
+
+## Who is in the square
+
+Nobody is random. `STROLLS` in `src/obstacles.js` are the people who walk round and round at their own pace: they stay on the track between two laps and are met again where their pace and the runner's put them. The old couple leaves on the fifth lap and turns up in Toninho's queue. `CAST` are the children, dogs and riders, each with a place or a pace of their own. Faces change on the fourth and seventh laps, on the track, in the playground and gym (`src/play.js`) and on the benches (`src/resting.js`).
 
 ## Leaderboard
 
@@ -24,5 +31,7 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 Recordings from Freesound, all CC0, cut and levelled into loops: 456830 (jogging track, Ibirapuera Park, São Paulo) with 566891 for the crowd, 163396 and 580130 (children running in a praça) for the playground, 645548 for the skate park, 749951 for the court, 849492 for skateboard wheels, 274481 for bicycles, 686637 for the water, 750836 for the night, 384097 (Rio Acima, Minas Gerais) for the birds, 547408, 633806, 613579, 434108 and 766416 for bell, dog, laughs and trick. The forró from the bars is an original tune, synthesised. `src/audio.js` says what is heard from where.
 
 ## Playtest
+
+`#volta5` starts on the fifth lap and `#fim` just before the picnic; neither counts for the leaderboard.
 
 Open with `#playtest` to get `window.playtest`: `step(1 / 60)` with `game.manual = true` advances the run without waiting for the clock.
