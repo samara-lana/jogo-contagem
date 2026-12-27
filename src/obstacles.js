@@ -282,15 +282,19 @@ const kinds = {
     b.bar([0, 0.1, -0.6], [0, 0.5, -0.6], 0.03, STEEL).bar([-0.32, 0.98, -0.7], [-0.32, 1.02, -1.05], 0.022, STEEL).bar([0.32, 0.98, -0.7], [0.32, 1.02, -1.05], 0.022, STEEL).box(0.7, 0.04, 0.04, 0x3a3d40, [0, 1.02, -1.05])
     b.tube(0.025, 0.025, 1.1, STEEL, [0, 2.2, 0.1])
     // yellow and orange parasol, like the one in the square
-    b.add(parasol(), 0, [0, 2.78, 0.1])
-    root.add(b.mesh())
+    const shade = new Group()
+    shade.add(new Batch().add(parasol(), 0).mesh())
+    shade.position.set(0, 2.78, 0.1)
+    root.add(b.mesh(), shade)
     const seller = person({ h: 1.66, skin: look + 1, hairStyle: 'short', hairColor: 0x55504c, top: 0xf6f4ee, bottom: 0x3b3f4a, cap: 0xf6f4ee, belly: 1.25 })
     seller.root.position.z = -1.35
     root.add(seller.root)
     return {
       root, box: [0.62, 1.15], says: ['Olha a pipoca!', 'Pipoca doce e salgada!', 'Ê, minha pipoca!'], pops: true,
       start: (o) => { o.x = side * 0.95 },
-      update(o, dt, t) {
+      update(o, dt, t, gap) {
+        // Folds as the runner goes by, or it would cover the whole screen.
+        shade.scale.setScalar(Math.max(0.01, Math.min(1, (gap + 1.6) / 1.8)))
         o.s += 0.55 * dt
         place(root, o.s, o.x)
         stride(seller, t * 5, 0.32, 0.4, 0.3)
