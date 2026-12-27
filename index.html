@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#123e7c">
+<title>Volta na Celt</title>
+<meta name="description" content="Dê 10 voltas na praça da Celt, em Contagem, sem esbarrar em ninguém.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://samara-lana.github.io/jogo-contagem/">
+<meta property="og:title" content="Volta na Celt">
+<meta property="og:description" content="Dê 10 voltas na praça da Celt, em Contagem, sem esbarrar em ninguém.">
+<meta property="og:image" content="https://samara-lana.github.io/jogo-contagem/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123e7c'/><path d='M8 9a5 5 0 0 1 9 2l7 11a4 4 0 0 1-7 3L9 16a5 5 0 0 1-1-7z' fill='none' stroke='%23f6c645' stroke-width='3'/></svg>">
+  <script type="module" crossorigin src="./assets/index-CLc8gIcs.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ChQBFYKA.css">
+</head>
+<body data-state="loading">
+<canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt"></canvas>
+<div id="hud">
+  <svg id="map" aria-hidden="true"></svg>
+  <div id="numbers"><span id="time"></span><span id="basket"></span></div>
+  <div id="buttons">
+    <button id="sound" type="button" aria-label="Desligar o som"></button>
+    <button id="pause" type="button" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  </div>
+</div>
+<div id="place" class="plate" aria-live="polite"></div>
+<div id="bubble" aria-hidden="true"></div>
+<div id="hint"></div>
+<section id="title" class="screen">
+  <div class="plate big"><h1>Volta na Celt</h1><p>Praça Presidente Tancredo Neves</p></div>
+  <div class="actions">
+    <p>A meta são 10 voltas, cada uma mais rápida que a outra. Esbarrou em alguém, acabou.</p>
+    <button id="start" class="go" type="button">Correr</button>
+  </div>
+</section>
+<section id="paused" class="screen"><div class="plate big"><h2>Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button">Continuar</button></div></section>
+<section id="result" class="screen">
+  <div class="plate big"><h2 id="verdict"></h2>
+    <dl><div><dt>Voltas</dt><dd id="r-laps"></dd></div><div><dt>Distância</dt><dd id="r-far"></dd></div><div><dt>Na cesta</dt><dd id="r-food"></dd></div></dl>
+    <p id="record"></p></div>
+  <div class="actions"><button id="again" class="go" type="button">Tentar de novo</button></div>
+</section>
+<p id="credit">Mapa: © colaboradores do OpenStreetMap</p>
+</body>
+</html>
