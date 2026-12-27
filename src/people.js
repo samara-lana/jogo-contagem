@@ -109,22 +109,37 @@ export function sit(p) {
   })
 }
 
-/** The schoolgirl the player controls. */
+/** The player: a school kid with a pumpkin for a head, after the town's old name, Contagem das Abóboras. */
 export function runner() {
   const p = person({
-    h: 1.42, head: 0.225, skin: 1, hairStyle: 'short', hairColor: 0x3a2016, top: 0xf6f4ee, bottom: 0x1f4f8f, shoes: 0xe8502a,
+    h: 1.42, head: 0.225, hairStyle: 'none', skin: 1, top: 0xf6f4ee, bottom: 0x1f4f8f, shoes: 0x2fa39a,
     trousers: false, stripe: 0x1f4f8f,
   })
-  const tail = new Group()
+  const y = p.head + 0.05
   const b = new Batch()
-  b.ball(0.085, 0xe8502a, [0, 0, -0.02]).pill(0.085, 0.24, 0x3a2016, [0, -0.13, -0.12], [0.5, 0, 0])
-  tail.add(b.mesh())
-  tail.position.set(0, p.head + 0.1, -0.23)
-  p.body.add(tail)
+  const ribs = 10
+  for (let i = 0; i < ribs; i++) {
+    const a = (i / ribs) * Math.PI * 2
+    b.ball(0.185, i % 2 ? 0xef7d1f : 0xf28d2e, [Math.sin(a) * 0.165, y, Math.cos(a) * 0.165], [1, 1.32, 1], 12)
+  }
+  for (const side of [-1, 1]) {
+    b.ball(0.036, 0x2a1712, [side * 0.112, y + 0.045, 0.332], [1, 1.45, 0.5], 10).ball(0.012, 0xffffff, [side * 0.112 + 0.012, y + 0.07, 0.349], undefined, 6)
+    b.ball(0.04, 0xe2571f, [side * 0.19, y - 0.045, 0.292], [1.1, 0.7, 0.5], 8)
+  }
+  b.ring(0.082, 0.014, 0x5a2413, [0, y - 0.045, 0.335], [0.12, 0, Math.PI], Math.PI)
+  p.body.add(b.mesh())
+
+  const stalk = new Group()
+  const s = new Batch()
+  s.tube(0.036, 0.06, 0.13, 0x5f7d33, [0, 0.05, 0], [0, 0, 0.15], 7).tube(0.03, 0.036, 0.1, 0x6f8f3c, [-0.035, 0.14, 0], [0, 0, 0.75], 7)
+  s.ball(0.13, 0x4f9a43, [0.13, 0.06, -0.05], [1.15, 0.22, 0.8], 8).ring(0.045, 0.011, 0x6f8f3c, [0.02, 0.1, 0.09], [0.3, 0.4, 0], 4.8)
+  stalk.add(s.mesh())
+  stalk.position.set(0, y + 0.21, 0)
+  p.body.add(stalk)
   const pack = new Batch()
-  pack.box(0.3, 0.36, 0.15, 0xf0b23a, [0, p.torso * 0.6, -0.2]).box(0.22, 0.14, 0.05, 0xd18f1f, [0, p.torso * 0.48, -0.29])
+  pack.box(0.3, 0.36, 0.15, 0xf6c645, [0, p.torso * 0.55, -0.2]).box(0.22, 0.14, 0.05, 0xd18f1f, [0, p.torso * 0.43, -0.29])
   p.body.add(pack.mesh())
-  p.tail = tail
+  p.tail = stalk
   return p
 }
 

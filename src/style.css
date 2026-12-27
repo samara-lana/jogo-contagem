@@ -27,7 +27,7 @@ h1 + p { margin-top: 8px; font-size: 16px; }
 dl { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
 dl div { flex: 1; display: flex; flex-direction: column-reverse; }
 dt { font-size: 15px; }
-dd { font-size: 28px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+dd { white-space: nowrap; font-size: 25px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
 #record { margin-top: 12px; font-size: 16px; color: var(--tactile); }
 
 #hud { position: fixed; inset: calc(env(safe-area-inset-top) + 12px) 14px auto; display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; }
@@ -40,7 +40,7 @@ dd { font-size: 28px; font-weight: 850; line-height: 1.1; font-variant-numeric: 
 #map.last .done { stroke: var(--orange); }
 #map .dot { fill: var(--orange); stroke: var(--white); stroke-width: 4; }
 #numbers { display: flex; flex-direction: column; align-items: center; text-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(16, 35, 63, .55); }
-#time { font-size: 38px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+#time { font-size: 30px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
 #basket { font-size: 18px; }
 #basket.up { animation: pop .3s; }
 @keyframes pop { 40% { transform: scale(1.3); } }

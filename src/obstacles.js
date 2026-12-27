@@ -25,79 +25,156 @@ function parasol(panels = 12) {
   return cone
 }
 
+export function cyclist(color, look) {
+  const root = new Group()
+  const lean = new Group()
+  root.add(lean)
+  const b = new Batch()
+  b.bar([0, 0.24, 0.4], [0, 0.66, 0.27], 0.022, color).bar([0, 0.6, 0.27], [0, 0.3, -0.02], 0.024, color).bar([0, 0.3, -0.02], [0, 0.58, -0.17], 0.022, color)
+    .bar([0, 0.58, 0.27], [0, 0.56, -0.15], 0.022, color).bar([0, 0.24, -0.36], [0, 0.3, -0.02], 0.02, color).bar([0, 0.24, -0.36], [0, 0.56, -0.16], 0.018, color)
+    .box(0.42, 0.03, 0.03, 0x33373a, [0, 0.76, 0.25]).box(0.13, 0.05, 0.2, 0x26282b, [0, 0.62, -0.17])
+    .bar([0, 0.3, -0.36], [-0.2, 0.13, -0.38], 0.012, STEEL).bar([0, 0.3, -0.36], [0.2, 0.13, -0.38], 0.012, STEEL)
+  for (const side of [-1, 1]) b.ring(0.09, 0.02, 0x26282b, [side * 0.21, 0.11, -0.38], [0, Math.PI / 2, 0]).box(0.03, 0.03, 0.12, [0xe8502a, 0xf0b23a][look % 2], [side * 0.24, 0.76, 0.2])
+  lean.add(b.mesh())
+  const wheels = [0.4, -0.36].map((z) => {
+    const w = wheel(0.24)
+    w.position.set(0, 0.24, z)
+    lean.add(w)
+    return w
+  })
+  const kid = person({ h: 1.08, head: 0.19, skin: look + 2, hairStyle: 'curly', hairColor: 0x2a1a14, top: [0xf3cf3c, 0xe85a7a, 0x49b27a][look % 3], bottom: 0x3d4a63, trousers: false, helmet: [0x2f7fd0, 0xe8502a, 0x7a4fb0][look % 3] })
+  kid.root.position.set(0, 0.62 - kid.leg, -0.16)
+  kid.body.rotation.x = 0.16
+  lean.add(kid.root)
+  /** Leans into sideways movement and turns the pedals. */
+  const ride = (o, dt, t, sideways, pace = 1) => {
+    lean.rotation.z = ease(lean.rotation.z, sideways * 0.16, 8, dt)
+    wheels.forEach((w) => { w.rotation.x += dt * 15 * pace })
+    kid.legs.forEach(({ hip, knee }, i) => {
+      const a = t * 8 * pace + i * Math.PI
+      hip.rotation.x = -1.05 - Math.sin(a) * 0.38
+      knee.rotation.x = 1.15 + Math.cos(a) * 0.4
+    })
+    kid.arms.forEach(({ shoulder, elbow }) => { shoulder.rotation.x = -1.05; elbow.rotation.x = -0.25 })
+  }
+  return { root, ride }
+}
+
+export function skater(look) {
+  const root = new Group()
+  const b = new Batch()
+  b.box(0.21, 0.03, 0.72, [0xe85a7a, 0x3aa0a0][look % 2], [0, 0.12, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, 0.4], [-0.4, 0, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, -0.4], [0.4, 0, 0])
+  for (const x of [-0.08, 0.08]) for (const z of [-0.24, 0.24]) b.tube(0.045, 0.045, 0.05, 0xf4f1ea, [x, 0.05, z], [0, 0, Math.PI / 2], 8)
+  root.add(b.mesh())
+  const kid = person({ h: 1.36, head: 0.2, skin: look, hairStyle: 'none', top: [0xd9d5cc, 0x23456b][look % 2], bottom: [0xc23a35, 0x2c4e86][look % 2], trousers: false, helmet: [0x3aa0c0, 0xd8d24a][look % 2] })
+  kid.root.position.y = 0.13
+  kid.root.rotation.y = Math.PI / 2
+  root.add(kid.root)
+  const ride = (a) => {
+    kid.body.position.y = kid.leg * 0.86
+    kid.body.rotation.z = -Math.cos(a) * 0.12
+    kid.legs.forEach(({ hip, knee }, i) => { hip.rotation.set(-0.5, 0, (i ? 1 : -1) * 0.42); knee.rotation.x = 0.75 })
+    kid.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(0, 0, (i ? 1 : -1) * (1.15 + Math.sin(a * 2) * 0.2)); elbow.rotation.x = -0.3 })
+  }
+  return { root, ride }
+}
+
 /*
  * Each kind returns { root, box: [half width, half length], update, says }.
  * `o.s` is metres along the track, `o.x` metres to the right of its centre,
  * `gap` how far ahead of the runner it still is, `v` the runner's speed.
  */
 const kinds = {
-  // Coming the other way, drifting; rings the bell and changes lane once.
+  // Coming the other way; rings the bell and changes lane once, well ahead.
   bike({ lane = 1, to = lane, color = 0x2f7fd0, look = 0 }) {
-    const root = new Group()
-    const lean = new Group()
-    root.add(lean)
-    const b = new Batch()
-    b.bar([0, 0.24, 0.4], [0, 0.66, 0.27], 0.022, color).bar([0, 0.6, 0.27], [0, 0.3, -0.02], 0.024, color).bar([0, 0.3, -0.02], [0, 0.58, -0.17], 0.022, color)
-      .bar([0, 0.58, 0.27], [0, 0.56, -0.15], 0.022, color).bar([0, 0.24, -0.36], [0, 0.3, -0.02], 0.02, color).bar([0, 0.24, -0.36], [0, 0.56, -0.16], 0.018, color)
-      .box(0.42, 0.03, 0.03, 0x33373a, [0, 0.76, 0.25]).box(0.13, 0.05, 0.2, 0x26282b, [0, 0.62, -0.17])
-      .bar([0, 0.3, -0.36], [-0.2, 0.13, -0.38], 0.012, STEEL).bar([0, 0.3, -0.36], [0.2, 0.13, -0.38], 0.012, STEEL)
-    for (const side of [-1, 1]) b.ring(0.09, 0.02, 0x26282b, [side * 0.21, 0.11, -0.38], [0, Math.PI / 2, 0]).box(0.03, 0.03, 0.12, [0xe8502a, 0xf0b23a][look % 2], [side * 0.24, 0.76, 0.2])
-    lean.add(b.mesh())
-    const wheels = [0.4, -0.36].map((z) => {
-      const w = wheel(0.24)
-      w.position.set(0, 0.24, z)
-      lean.add(w)
-      return w
-    })
-    const kid = person({ h: 1.08, head: 0.19, skin: look + 2, hairStyle: 'curly', hairColor: 0x2a1a14, top: [0xf3cf3c, 0xe85a7a, 0x49b27a][look % 3], bottom: 0x3d4a63, trousers: false, helmet: [0x2f7fd0, 0xe8502a, 0x7a4fb0][look % 3] })
-    kid.root.position.set(0, 0.62 - kid.leg, -0.16)
-    kid.body.rotation.x = 0.16
-    lean.add(kid.root)
+    const { root, ride } = cyclist(color, look)
     return {
       root, box: [0.3, 0.6], says: ['Foi maaal!', 'Sem freio!', 'Opa, opa, opa!'],
-      update(o, dt, t, gap) {
+      update(o, dt, t, gap, v) {
         o.s -= 3.6 * dt
-        if (gap < 26 && !o.rang) { o.rang = true; o.play('bell') }
-        const goal = LANES[gap < 23 ? to : lane] + Math.sin(t * 2.4) * 0.12
+        const time = gap / (v + 3.6)
+        if (time < 2.4 && !o.rang) { o.rang = true; o.play('bell') }
         const before = o.x
-        o.x = ease(o.x, goal, 2.6, dt)
-        lean.rotation.z = ease(lean.rotation.z, ((o.x - before) / dt) * 0.16, 8, dt)
-        wheels.forEach((w) => { w.rotation.x += dt * 15 })
-        kid.legs.forEach(({ hip, knee }, i) => {
-          const a = t * 8 + i * Math.PI
-          hip.rotation.x = -1.05 - Math.sin(a) * 0.38
-          knee.rotation.x = 1.15 + Math.cos(a) * 0.4
-        })
-        kid.arms.forEach(({ shoulder, elbow }) => { shoulder.rotation.x = -1.05; elbow.rotation.x = -0.25 })
+        o.x = ease(o.x, LANES[time < 1.9 ? to : lane], 3.4, dt)
+        ride(o, dt, t, (o.x - before) / dt)
         place(root, o.s, o.x, Math.PI)
       },
       start: (o) => { o.x = LANES[lane] },
     }
   },
 
+  // Overtakes from behind on a free lane, then cuts in and dawdles.
+  passer({ color = 0xe8502a, look = 0 }) {
+    const { root, ride } = cyclist(color, look)
+    root.visible = false
+    return {
+      root, box: [0.3, 0.6], says: ['Tô passando!', 'Sai da frente!', 'Perdeu, abóbora!'],
+      update(o, dt, t, gap, v, x) {
+        const me = o.s - gap
+        if (!o.out) {
+          if (o.at - me > v * 2.6 + 10) return
+          o.out = true
+          root.visible = true
+          o.s = me - 6.5
+          o.lane = x > 0.3 ? 0 : x < -0.3 ? 2 : o.at % 2 ? 0 : 2
+          o.x = LANES[o.lane]
+          o.play('bell')
+        }
+        const ahead = o.s - me
+        if (ahead > 9) o.cut = true
+        o.pace = ease(o.pace ?? v + 9, o.cut ? v * 0.42 : v + 9, 2.4, dt)
+        o.s += o.pace * dt
+        const before = o.x
+        o.x = ease(o.x, o.cut ? 0 : LANES[o.lane], 3.6, dt)
+        ride(o, dt, t, (before - o.x) / dt, o.cut ? 0.7 : 1.7)
+        place(root, o.s, o.x)
+      },
+    }
+  },
+
+  // Cuts straight across, from one lawn to the other.
+  crosser({ from = 1, color = 0xf0b23a, look = 0 }) {
+    const { root, ride } = cyclist(color, look)
+    return {
+      root, box: [0.62, 0.32], says: ['Atalho!', 'Nem vi a pista!', 'Uai, tinha gente?'],
+      start: (o) => { o.x = from * 7 },
+      update(o, dt, t, gap, v) {
+        if (!o.going && gap / Math.max(v, 4) < 2.15) { o.going = true; o.play('bell') }
+        if (o.going && Math.abs(o.x) < 9) o.x -= from * 3.4 * dt
+        ride(o, dt, t, 0, o.going ? 1 : 0)
+        place(root, o.s, o.x, from * Math.PI / 2)
+      },
+    }
+  },
+
   // Same direction, carving from edge to edge.
   skate({ phase = 0, look = 0 }) {
-    const root = new Group()
-    const b = new Batch()
-    b.box(0.21, 0.03, 0.72, [0xe85a7a, 0x3aa0a0][look % 2], [0, 0.12, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, 0.4], [-0.4, 0, 0]).box(0.21, 0.03, 0.14, 0x22252a, [0, 0.15, -0.4], [0.4, 0, 0])
-    for (const x of [-0.08, 0.08]) for (const z of [-0.24, 0.24]) b.tube(0.045, 0.045, 0.05, 0xf4f1ea, [x, 0.05, z], [0, 0, Math.PI / 2], 8)
-    root.add(b.mesh())
-    const kid = person({ h: 1.36, head: 0.2, skin: look, hairStyle: 'none', top: [0xd9d5cc, 0x23456b][look % 2], bottom: [0xc23a35, 0x2c4e86][look % 2], trousers: false, helmet: [0x3aa0c0, 0xd8d24a][look % 2] })
-    kid.root.position.y = 0.13
-    kid.root.rotation.y = Math.PI / 2
-    root.add(kid.root)
+    const { root, ride } = skater(look)
     return {
-      root, box: [0.42, 0.45], says: ['Licencinha!', 'Quase!', 'Olha a manobra!'],
+      root, box: [0.4, 0.4], says: ['Licencinha!', 'Quase!', 'Olha a manobra!'],
       update(o, dt, t) {
         o.s += 3 * dt
-        const a = (t - o.born) * 1.55 + phase
-        o.x = Math.sin(a) * 1.25
-        root.rotation.z = 0
+        const a = (t - o.born) * 1.15 + phase
+        o.x = Math.sin(a) * 1.2
+        ride(a)
         place(root, o.s, o.x, -Math.cos(a) * 0.55)
-        kid.body.position.y = kid.leg * 0.86
-        kid.body.rotation.z = -Math.cos(a) * 0.12
-        kid.legs.forEach(({ hip, knee }, i) => { hip.rotation.set(-0.5, 0, (i ? 1 : -1) * 0.42); knee.rotation.x = 0.75 })
-        kid.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(0, 0, (i ? 1 : -1) * (1.15 + Math.sin(a * 2) * 0.2)); elbow.rotation.x = -0.3 })
+      },
+    }
+  },
+
+  // Comes the other way holding one lane and jumps the board on the spot.
+  ollie({ lane = 1, look = 0 }) {
+    const { root, ride } = skater(look)
+    return {
+      root, box: [0.36, 0.45], says: ['Quebrou minha manobra!', 'Ô, abóbora!', 'Quase acertei!'],
+      start: (o) => { o.x = LANES[lane] },
+      update(o, dt, t) {
+        o.s -= 2.6 * dt
+        const hop = ((t - o.born) * 0.9) % 1
+        ride(1.57 + Math.sin(t * 2) * 0.3)
+        place(root, o.s, o.x, Math.PI)
+        root.position.y = hop < 0.45 ? Math.sin((hop / 0.45) * Math.PI) * 0.55 : 0
+        root.rotation.x = hop < 0.45 ? -Math.sin((hop / 0.45) * Math.PI * 2) * 0.3 : 0
       },
     }
   },
@@ -112,10 +189,10 @@ const kinds = {
       update(o, dt, t, gap, v) {
         const time = gap / Math.max(v, 4)
         if (!o.going && time < 3.1) { o.going = true; o.play('bark') }
-        const goal = o.pause > 1.5 ? -from * 3.6 : LANES[stop + 1]
+        const goal = o.pause > 1.5 && gap < -1 ? -from * 3.6 : LANES[stop + 1]
         const moving = o.going && Math.abs(goal - o.x) > 0.06
         if (moving) o.x += Math.sign(goal - o.x) * Math.min(2.7 * dt, Math.abs(goal - o.x))
-        else if (o.going && o.pause <= 1.5) o.pause = (o.pause ?? 0) + dt
+        else if (o.going) o.pause = (o.pause ?? 0) + dt
         place(d.root, o.s, o.x, (moving ? Math.sign(goal - o.x) : -from) * -Math.PI / 2)
         trot(d, t * 13, moving ? 0.6 : 0)
         if (o.going && !moving) { d.legs[2].rotation.x = -1 + Math.sin(t * 26) * 0.4; d.tail.rotation.z = Math.sin(t * 16) * 0.5 }
@@ -154,8 +231,10 @@ const kinds = {
     return {
       root: kid.root, box: [0.3, 0.3], says: ['Hihihi!', 'Não me pega!', 'De novo!'],
       start: (o) => { o.x = LANES[path[0]] },
-      update(o, dt, t) {
-        const goal = LANES[path[Math.floor((t - o.born) / 1.15) % path.length]]
+      update(o, dt, t, gap, v) {
+        // Makes up its mind a second before the runner arrives, so the dodge is always possible.
+        if (gap / Math.max(v, 4) > 1.05) o.goal = LANES[path[Math.floor((t - o.born) / 1.15) % path.length]]
+        const goal = o.goal ?? o.x
         const moving = Math.abs(goal - o.x) > 0.05
         if (moving) o.x += Math.sign(goal - o.x) * Math.min(2 * dt, Math.abs(goal - o.x))
         o.turn = ease(o.turn ?? Math.PI, moving ? Math.sign(goal - o.x) * -Math.PI / 2 : Math.PI, 9, dt)
@@ -241,50 +320,57 @@ const kinds = {
 }
 
 // Metres per second along the track, used to meet the runner at the scripted spot.
-const DRIFT = { bike: -3.6, skate: 3, popcorn: 0.55, walkers: 1.25 }
+const DRIFT = { bike: -3.6, skate: 3, ollie: -2.6, popcorn: 0.55, walkers: 1.25 }
 
 export function spawn(entry, now, eta, play) {
   const made = kinds[entry.kind](entry)
-  const o = { ...made, kind: entry.kind, s: entry.at - (DRIFT[entry.kind] ?? 0) * eta, x: 0, born: now, pause: 0, play }
+  const o = { ...made, kind: entry.kind, at: entry.at, s: entry.at - (DRIFT[entry.kind] ?? 0) * eta, x: 0, born: now, pause: 0, play }
   made.start?.(o)
   return o
 }
 
-const K = (at, kind, rest = {}) => ({ at, kind, ...rest })
-/** Everything met over two laps, as metres from the start. `at` is where the runner meets it. */
-export const SCRIPT = [
-  K(40, 'walkers', { side: 1 }),
-  K(66, 'dog', { from: -1, stop: 0 }),
-  K(92, 'popcorn', { side: 1 }),
-  K(117, 'baby', { from: 1 }),
-  K(140, 'toddler', { path: [0, 1, 2, 1] }),
-  K(166, 'ball', { from: -1 }),
-  K(192, 'bike', { lane: 0, to: 1 }),
-  K(218, 'walkers', { side: -1, look: 1 }),
-  K(243, 'bike', { lane: 2, to: 2, look: 1, color: 0xe85a7a }),
-  K(268, 'dog', { from: 1, stop: 1 }),
-  K(294, 'skate'),
-  K(322, 'skate', { phase: 2, look: 1 }),
-  K(348, 'popcorn', { side: -1, look: 1 }),
+const any = (list) => list[Math.floor(Math.random() * list.length)]
+const side = () => any([-1, 1])
+const lane = () => any([0, 1, 2])
+const look = () => any([0, 1, 2])
+const paint = () => any([0x2f7fd0, 0xe85a7a, 0x49b27a, 0xf0b23a, 0x7a4fb0])
 
-  K(384, 'bike', { lane: 1, to: 0, look: 2, color: 0x49b27a }),
-  K(402, 'walkers', { side: 1, look: 1 }),
-  K(421, 'dog', { from: 1, stop: -1 }),
-  K(439, 'bike', { lane: 2, to: 1 }),
-  K(457, 'popcorn', { side: -1 }),
-  K(475, 'toddler', { path: [2, 1, 0, 1], look: 1 }),
-  K(490, 'ball', { from: 1, look: 1 }),
-  K(506, 'baby', { from: -1, look: 1 }),
-  K(522, 'toddler', { path: [1, 0, 1, 2] }),
-  K(539, 'ball', { from: -1 }),
-  K(556, 'bike', { lane: 0, to: 2, look: 1, color: 0xf0b23a }),
-  K(573, 'walkers', { side: -1 }),
-  K(589, 'dog', { from: -1, stop: 1 }),
-  K(606, 'popcorn', { side: 1, look: 1 }),
-  K(622, 'bike', { lane: 1, to: 1, look: 2 }),
-  K(640, 'dog', { from: 1, stop: 0 }),
-  K(658, 'skate', { phase: 1 }),
-  K(676, 'skate', { phase: 3, look: 1 }),
-  K(695, 'walkers', { side: 1, look: 1 }),
-  K(712, 'bike', { lane: 0, to: 0 }),
-]
+const make = {
+  bike: () => ({ lane: lane(), to: lane(), look: look(), color: paint() }),
+  passer: () => ({ look: look(), color: paint() }),
+  crosser: () => ({ from: side(), look: look(), color: paint() }),
+  skate: () => ({ phase: Math.random() * 6, look: look() }),
+  ollie: () => ({ lane: lane(), look: look() }),
+  dog: () => ({ from: side(), stop: any([-1, 0, 1]) }),
+  ball: () => ({ from: side(), look: look() }),
+  toddler: () => ({ path: any([[0, 1, 2, 1], [2, 1, 0, 1], [1, 0, 1, 2]]), look: look() }),
+  baby: () => ({ from: side(), look: look() }),
+  popcorn: () => ({ side: side(), look: look() }),
+  walkers: () => ({ side: side(), look: look() }),
+}
+// Half of everything on the track has wheels, like on a real weekend there.
+const BAG = ['bike', 'bike', 'bike', 'passer', 'crosser', 'crosser', 'skate', 'skate', 'ollie', 'ollie', 'dog', 'ball', 'toddler', 'baby', 'popcorn', 'walkers', 'walkers', 'dog', 'toddler', 'ball']
+const OPENING = ['bike', 'walkers', 'skate', 'dog', 'crosser', 'popcorn', 'ollie']
+
+/** Everything met on the way, dealt one at a time for as long as the run lasts. */
+export function dealer(speedAt) {
+  let at = 34
+  let bag = [...OPENING]
+  let last = ''
+  let count = 0
+  return () => {
+    if (!bag.length) bag = [...BAG].sort(() => Math.random() - 0.5)
+    let i = bag.findIndex((kind) => kind !== last)
+    if (i < 0) i = 0
+    const [kind] = bag.splice(i, 1)
+    const v = speedAt(at)
+    // Seconds between obstacles, from relaxed to breathless.
+    const beat = Math.max(1.02, 2.2 - count * 0.0125)
+    if (kind === 'passer') at += v * 1.1
+    const entry = { at, kind, ...make[kind]() }
+    at += v * (kind === 'passer' ? beat + 1.3 : beat + Math.random() * 0.25)
+    last = kind
+    count++
+    return { ...entry, next: at }
+  }
+}

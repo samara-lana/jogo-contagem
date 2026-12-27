@@ -40,6 +40,7 @@ const sounds = {
   bell: () => { for (const at of [0, 0.13]) { tone(2100, { at, length: 0.35, volume: 0.09 }); tone(3170, { at, length: 0.25, volume: 0.05 }) } },
   bark: () => { for (const at of [0, 0.2]) { tone(430, { type: 'sawtooth', at, length: 0.11, volume: 0.1, slide: 190 }); hiss(0.09, 0.16, 900, at) } },
   bump: () => { tone(190, { length: 0.22, volume: 0.35, slide: 70 }); hiss(0.18, 0.25, 700) },
+  lap: () => [659, 880].forEach((f, i) => tone(f, { type: 'triangle', at: i * 0.1, length: 0.2, volume: 0.15 })),
   lane: () => hiss(0.09, 0.09, 1500),
   finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', at: i * 0.12, length: i === 3 ? 0.7 : 0.2, volume: 0.17 })),
 }

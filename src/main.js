@@ -5,17 +5,19 @@ import {
 } from 'three'
 import { audio } from './audio.js'
 import { Batch, toon } from './batch.js'
-import { FOODS, food, PICKUPS } from './food.js'
+import { FOODS, food } from './food.js'
 import { ground, heightAt, trackMesh } from './ground.js'
-import { SCRIPT, spawn } from './obstacles.js'
+import { cyclist, dealer, skater, spawn } from './obstacles.js'
 import { person, runner, sit, stride } from './people.js'
-import { CITY_HALL, PICNIC, toWorld } from './plan.js'
+import { BUST, CITY_HALL, metres, PICNIC, ROUND_PLAZA, SKATE_BOWL, toWorld } from './plan.js'
 import { scenery } from './scenery.js'
 import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
 
-const LAPS = 2
+const LAPS = 10
 const GOAL = LENGTH * LAPS
-const SIGHT = 58
+/** Metres per second after `s` metres: a jog at the start, a sprint by the tenth lap. */
+const speedAt = (s) => 8.8 + 14 * (1 - Math.exp(-s / 1900))
+const sight = (v) => Math.min(92, Math.max(56, v * 4.4))
 const $ = (id) => document.getElementById(id)
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
@@ -89,6 +91,25 @@ const eaters = []
   scene.add(picnic)
 }
 
+// Kids on wheels all over the square, not only on the track.
+const riders = [
+  [cyclist, [0x2f7fd0, 0], ROUND_PLAZA.center, 7.4, 3.4, 0], [cyclist, [0xe85a7a, 1], ROUND_PLAZA.center, 5.6, 3, 2.6],
+  [cyclist, [0x49b27a, 2], BUST, 5.2, 3.2, 1], [skater, [1], BUST, 7.2, -3, 4],
+  ...SKATE_BOWL.map(([x, z, radius], i) => [skater, [i], [x, z], metres(radius) * 1.3, 3.4, i * 2]),
+].map(([build, look, centre, radius, speed, phase]) => {
+  const { root, ride } = build(...look)
+  scene.add(root)
+  const [cx, cz] = toWorld(centre)
+  return (dt, t) => {
+    const a = phase + (t * speed) / radius
+    root.position.set(cx + Math.sin(a) * radius, 0, cz + Math.cos(a) * radius)
+    root.position.y = heightAt(root.position.x, root.position.z) + 0.04
+    root.rotation.y = a + (speed > 0 ? Math.PI / 2 : -Math.PI / 2)
+    if (build === cyclist) ride({}, dt, t, speed * 0.3, 0.9)
+    else ride(t * 1.4 + phase)
+  }
+})
+
 const kernels = new InstancedMesh(new SphereGeometry(0.06, 6, 5), toon({ color: 0xfff3c4 }), 40)
 kernels.frustumCulled = false
 kernels.visible = false
@@ -104,7 +125,7 @@ const PLACES = [
   [0.675, 'Fonte e cascata'], [0.8, 'Coreto'], [0.9, 'Pista de skate'],
 ]
 
-const game = { state: 'loading', t: 0, s: 0, x: 0, lane: 1, v: 0, time: 0, bumps: 0, basket: [], stun: 0, safe: 0, phase: 0, next: 0, live: [], food: [], shown: -1, finish: 0 }
+const game = { state: 'loading', t: 0, s: 0, x: 0, lane: 1, v: 0, time: 0, basket: [], phase: 0, live: [], food: [], shown: -1, finish: 0, fall: 0 }
 
 function setState(state) {
   game.state = state
@@ -114,7 +135,8 @@ function setState(state) {
 function clearRun() {
   for (const o of game.live) { scene.remove(o.root); if (o.extra) scene.remove(o.extra) }
   for (const f of game.food) scene.remove(f.mesh)
-  Object.assign(game, { s: 0, x: 0, lane: 1, v: 0, time: 0, bumps: 0, basket: [], stun: 0, safe: 0, next: 0, live: [], food: [], nextFood: 0, shown: -1, finish: 0, swing: 0 })
+  Object.assign(game, { s: 0, x: 0, lane: 1, v: 0, time: 0, basket: [], live: [], food: [], shown: -1, finish: 0, fall: 0, deal: dealer(speedAt) })
+  game.next = game.deal()
   girl.body.rotation.set(0, 0, 0)
   girl.legs.concat(girl.arms).forEach((part) => Object.values(part).forEach((g) => g.rotation.set(0, 0, 0)))
 }
@@ -159,51 +181,53 @@ function move(direction) {
   game.lane = lane
 }
 
-function bump(o) {
-  game.bumps++
-  game.stun = 1.25
-  game.safe = 2.3
+/** One touch ends the run. */
+function crash(o) {
   o.hit = true
+  o.root.position.y = 0
+  o.root.rotation.x = 0
+  game.fall = 0.0001
+  game.shove = Math.sign(game.x - o.x) || 1
   audio.play('bump')
   if (o.kind === 'dog') audio.play('bark')
-  if (navigator.vibrate) navigator.vibrate(60)
-  say(o.says[game.bumps % o.says.length], o.root.position)
+  if (navigator.vibrate) navigator.vibrate([70, 40, 120])
+  say(o.says[Math.floor(game.t * 7) % o.says.length], o.root.position)
   if (o.pops) popcornBurst(o.root.position)
-  // hop to whichever side has room
-  if (Math.abs(LANES[game.lane] - o.x) < o.box[0] + 0.3) game.lane = o.x > 0 ? 0 : 2
+  $('place').classList.remove('show')
+  $('hint').classList.remove('show')
+  setState('fallen')
 }
 
 function advance(dt) {
   game.time += dt
-  const cruise = 8.2 + 1.9 * Math.min(1, game.s / (GOAL * 0.8))
-  game.stun = Math.max(0, game.stun - dt)
-  game.safe = Math.max(0, game.safe - dt)
-  game.v = game.stun > 0.55 ? ease(game.v, 1.2, 14, dt) : ease(game.v, cruise, game.stun ? 1.5 : 2.4, dt)
+  const cruise = speedAt(game.s)
+  game.v = ease(game.v, cruise, 2.4, dt)
   const before = Math.floor(game.phase / Math.PI)
   game.s += game.v * dt
   game.phase += dt * (3.5 + game.v * 0.95)
   if (Math.floor(game.phase / Math.PI) !== before) audio.play('step')
-  game.x = ease(game.x, LANES[game.lane], 11, dt)
+  game.x = ease(game.x, LANES[game.lane], 9 + game.v * 0.35, dt)
 
-  while (game.next < SCRIPT.length && SCRIPT[game.next].at - game.s < SIGHT) {
-    const entry = SCRIPT[game.next++]
+  while (game.next.at - game.s < sight(game.v) && game.next.at < GOAL - 14) {
+    const entry = game.next
     const o = spawn(entry, game.t, (entry.at - game.s) / cruise, (name) => audio.play(name))
+    game.next = game.deal()
     scene.add(o.root)
     if (o.extra) scene.add(o.extra)
     game.live.push(o)
-  }
-  while (game.nextFood < PICKUPS.length && PICKUPS[game.nextFood].s - game.s < SIGHT) {
-    const item = PICKUPS[game.nextFood++]
-    const mesh = food(item.kind)
-    mesh.scale.setScalar(1.7)
-    place(mesh, item.s, LANES[item.lane])
-    scene.add(mesh)
-    game.food.push({ ...item, mesh })
+    if (entry.next < GOAL - 14) {
+      const kind = FOODS[Math.floor(Math.random() * FOODS.length)]
+      const spot = { s: (entry.at + entry.next) / 2 + 1, lane: Math.floor(Math.random() * 3), kind, mesh: food(kind) }
+      spot.mesh.scale.setScalar(1.7)
+      place(spot.mesh, spot.s, LANES[spot.lane])
+      scene.add(spot.mesh)
+      game.food.push(spot)
+    }
   }
 
   for (const o of game.live) {
     const gap = o.s - game.s
-    if (!game.safe && !o.hit && !game.finish && Math.abs(gap) < o.box[1] + 0.22 && Math.abs(o.x - game.x) < o.box[0] + 0.2) bump(o)
+    if (Math.abs(gap) < o.box[1] + 0.12 && Math.abs(o.x - game.x) < o.box[0] + 0.12) return crash(o)
   }
   game.live = game.live.filter((o) => {
     if (o.s - game.s > -9) return true
@@ -227,11 +251,13 @@ function advance(dt) {
   })
 
   const lapped = game.s / LENGTH
-  const index = Math.floor(lapped) * PLACES.length + PLACES.filter(([u]) => u <= lapped % 1).length - 1
-  if (index > game.shown && lapped < LAPS) {
+  const lap = Math.floor(lapped)
+  // The places introduce themselves on the first lap; after that only the laps count.
+  const index = lap ? PLACES.length + lap - 1 : PLACES.filter(([u]) => u <= lapped).length - 1
+  if (index > game.shown && lap < LAPS) {
     game.shown = index
-    if (index >= PLACES.length && index % PLACES.length === 0) showPlace('Última volta!')
-    else showPlace(PLACES[index % PLACES.length][1])
+    showPlace(!lap ? PLACES[index][1] : lap === LAPS - 1 ? 'Última volta!' : `Volta ${lap + 1}: mais rápido!`)
+    if (lap) audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
 }
@@ -247,17 +273,19 @@ function arrive() {
   setState('arriving')
 }
 
+const VERDICTS = [[0.35, 'Já?!'], [1, 'Nem uma volta!'], [2, 'Pegando o jeito'], [4, 'Tá com fôlego!'], [7, 'Que pique!'], [LAPS, 'Quase lá!']]
+
 function showResult() {
-  const total = PICKUPS.length
-  const { bumps, basket, time } = game
-  $('verdict').textContent = bumps === 0 ? 'Volta perfeita!' : bumps < 4 ? 'Chegou pro piquenique!' : 'Chegou toda descabelada!'
-  $('r-time').textContent = clock(time)
-  $('r-bumps').textContent = bumps
-  $('r-food').textContent = `${basket.length}/${total}`
-  const seconds = Math.floor(time)
-  const best = Number(localStorage.getItem('best')) || Infinity
-  $('record').textContent = seconds < best ? (best === Infinity ? 'Primeiro tempo registrado.' : `Novo recorde! O anterior era ${clock(best)}.`) : `Seu recorde é ${clock(best)}.`
-  if (seconds < best) localStorage.setItem('best', seconds)
+  const won = game.s >= GOAL
+  const metres = Math.floor(Math.min(game.s, GOAL))
+  const laps = Math.min(LAPS, Math.floor(game.s / LENGTH))
+  $('verdict').textContent = won ? 'Dez voltas!' : VERDICTS.find(([limit]) => game.s / LENGTH < limit)[1]
+  $('r-laps').textContent = `${laps}/${LAPS}`
+  $('r-far').textContent = `${metres.toLocaleString('pt-BR')} m`
+  $('r-food').textContent = game.basket.length
+  const best = Number(localStorage.getItem('best-metres')) || 0
+  $('record').textContent = won ? `Chegou pro piquenique em ${clock(game.time)}.` : metres > best ? (best ? `Novo recorde! O anterior era ${best.toLocaleString('pt-BR')} m.` : 'Primeiro recorde registrado.') : `Seu recorde é ${best.toLocaleString('pt-BR')} m.`
+  if (metres > best) localStorage.setItem('best-metres', metres)
   setState('result')
 }
 
@@ -269,16 +297,32 @@ const wantedEye = new Vector3()
 const wantedLook = new Vector3()
 
 function poseRunner() {
-  const stumbling = game.stun > 0.55
   place(girl.root, game.s, game.x)
-  girl.root.position.y = 0.05 + (stumbling ? Math.abs(Math.sin((1.25 - game.stun) * 9)) * 0.22 : 0)
-  stride(girl, game.phase, 0.35 + game.v * 0.075, 1.5, 1.5)
-  girl.body.rotation.x = stumbling ? 0.32 : 0.1
+  girl.root.position.y = 0.05
+  stride(girl, game.phase, Math.min(1.15, 0.35 + game.v * 0.07), 1.5, 1.5)
+  girl.body.rotation.x = 0.06 + game.v * 0.009
   girl.body.rotation.z = (game.x - LANES[game.lane]) * 0.2
-  if (stumbling) girl.arms.forEach(({ shoulder }, i) => shoulder.rotation.set(-1.2 + Math.sin(game.t * 22 + i * 2) * 0.5, 0, (i ? 1 : -1) * 1.2))
-  girl.tail.rotation.x = Math.sin(game.phase * 2) * 0.28 - 0.25
-  girl.tail.rotation.z = Math.sin(game.phase) * 0.35
-  girl.root.visible = game.safe <= 0 || game.stun > 0 || Math.floor(game.t * 12) % 2 === 0
+  girl.tail.rotation.x = Math.sin(game.phase * 2) * 0.16 - 0.1
+  girl.tail.rotation.z = Math.sin(game.phase) * 0.2
+}
+
+/** Bounces off, lands sitting, and the pumpkin keeps wobbling. */
+function frameFall(dt) {
+  game.fall += dt
+  const f = Math.min(1, game.fall / 0.55)
+  place(girl.root, game.s - f * 1.7, game.x + game.shove * f * 0.35)
+  girl.root.position.y = 0.05 + Math.sin(f * Math.PI) * 0.75
+  sit(girl)
+  girl.body.rotation.set(f < 1 ? -Math.sin(f * Math.PI) * 0.7 : 0, 0, f < 1 ? 0 : Math.sin(game.fall * 9) * 0.16 * Math.exp(-(game.fall - 0.55) * 2))
+  girl.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(f < 1 ? -1.6 : 0.5, 0, (i ? 1 : -1) * (f < 1 ? 1.6 : 0.5)); elbow.rotation.x = -0.2 })
+  girl.root.rotation.y += Math.PI * Math.min(1, game.fall / 0.55) * 0.86
+  const here = at(game.s)
+  const beside = game.x + game.shove * 0.35
+  wantedEye.set(here.x - here.tx * 6.6 - here.tz * beside, 2.5, here.z - here.tz * 6.6 + here.tx * beside)
+  wantedLook.set(here.x - here.tz * beside, camera.aspect > 1 ? 0.3 : -0.5, here.z + here.tx * beside)
+  eye.lerp(wantedEye, 1 - Math.exp(-5 * dt))
+  look.lerp(wantedLook, 1 - Math.exp(-6 * dt))
+  if (game.state === 'fallen' && game.fall > 1.15) showResult()
 }
 
 const [hallX, hallZ] = toWorld(CITY_HALL.entrance)
@@ -361,14 +405,14 @@ function drawPops(dt) {
 }
 
 function drawHud() {
-  $('time').textContent = clock(game.time)
-  $('basket').textContent = `${game.basket.length} na cesta`
+  $('time').textContent = `Volta ${Math.min(LAPS, Math.floor(game.s / LENGTH) + 1)}/${LAPS}`
+  $('basket').textContent = `${Math.floor(game.s).toLocaleString('pt-BR')} m`
   const u = (game.s % LENGTH) / LENGTH
   const [x, z] = [at(game.s).x, at(game.s).z]
   dot.setAttribute('cx', x)
   dot.setAttribute('cy', z)
   done.setAttribute('stroke-dasharray', `${u} 1`)
-  map.classList.toggle('last', game.s >= LENGTH)
+  map.classList.toggle('last', game.s >= GOAL - LENGTH)
 }
 
 const map = $('map')
@@ -387,10 +431,10 @@ function step(dt) {
     advance(dt)
     if (game.state === 'running') { poseRunner(); frameRun(dt); drawHud() }
   }
-  if (game.state === 'arriving' || game.state === 'result') frameFinish(dt)
+  if (game.fall) frameFall(dt)
+  else if (game.finish) frameFinish(dt)
   for (const o of game.live) {
-    if (!o.hit || o.kind !== 'dog') o.update(o, dt, game.t, o.s - game.s, game.v)
-    else o.root.rotation.y += dt * 9
+    if (!o.hit) o.update(o, dt, game.t, o.s - game.s, game.v, game.x)
   }
   for (const f of game.food) {
     f.mesh.position.y = 0.72 + Math.sin(game.t * 4 + f.s) * 0.09
@@ -403,6 +447,7 @@ function step(dt) {
   const wave = picnic.userData.teacher.arms[1]
   wave.shoulder.rotation.z = 2.6
   wave.elbow.rotation.z = Math.sin(game.t * 7) * 0.5
+  for (const roll of riders) roll(dt, game.t)
   world.userData.flow.offset.y += dt * 0.9
   drawPops(dt)
 }
@@ -504,4 +549,4 @@ resize()
 setState('title')
 requestAnimationFrame(loop)
 
-if (location.hash === '#playtest') window.playtest = { game, step, render, start, move, camera, renderer, LANES, scene, eye, look }
+if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look }

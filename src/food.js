@@ -1,6 +1,5 @@
 import { Group } from 'three'
 import { Batch } from './batch.js'
-import { SCRIPT } from './obstacles.js'
 
 const makers = {
   cheesebread: (b) => b.ball(0.2, 0xe9b654, [0, 0, 0], [1, 0.82, 1]).ball(0.12, 0xf3cd7c, [0.05, 0.1, 0.05], [1, 0.6, 1], 8),
@@ -19,11 +18,3 @@ export function food(kind) {
   group.add(b.mesh())
   return group
 }
-
-/** Where the food sits: a short row after each pair of obstacles, never beside one. */
-export const PICKUPS = SCRIPT.slice(0, -1).flatMap((entry, i) => {
-  const next = SCRIPT[i + 1]
-  const middle = (entry.at + next.at) / 2 + 1
-  const lane = (i * 2 + 1 + (i % 4 === 3 ? 1 : 0)) % 3
-  return [{ s: middle, lane, kind: FOODS[i % FOODS.length] }]
-})
