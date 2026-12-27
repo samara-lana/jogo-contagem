@@ -218,7 +218,7 @@ function lake(b) {
     const size = 0.95 + ((i * 17) % 5) * 0.12
     let out = 1.12 + ((i * 31) % 5) * 0.03
     const where = () => [cx + (x - cx) * out, cz + (z - cz) * out]
-    while (distanceTo(...where()) < WIDTH / 2 + size * 1.2 + 0.5) out -= 0.02
+    while (distanceTo(...where()) < WIDTH / 2 + size * 1.2 + 1.3) out -= 0.02
     const [rx, rz] = where()
     b.from(rx, heightAt(rx, rz), rz, i * 1.3)
     b.rock(size, [0x8b8579, 0x9d978a, 0x787268][i % 3], [0, 0.1, 0], [1.2, 0.75, 0.9])
@@ -469,11 +469,13 @@ function town(b, windows) {
   }
 }
 
+/** A clump of leaves: a sphere pushed in and out by smooth waves, lit from above. */
 function blob(radius, detail, seed) {
   const g = mergeVertices(new IcosahedronGeometry(radius, detail).deleteAttribute('uv').deleteAttribute('normal'))
   const p = g.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
-    const n = 1 + 0.13 * Math.sin(i * 12.9898 + seed * 78.233)
+    const [x, y, z] = [p.getX(i) / radius, p.getY(i) / radius, p.getZ(i) / radius]
+    const n = 1 + 0.09 * Math.sin(x * 4.3 + seed) * Math.sin(y * 4.9 + seed * 2) + 0.075 * Math.sin(z * 7.1 - seed) * Math.cos(x * 6.3 + seed) + 0.05 * Math.sin(y * 12 + z * 9 + seed * 3)
     p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n)
   }
   g.computeVertexNormals()
@@ -486,7 +488,10 @@ function shade(geometry, low, high, from, to) {
   const a = new Color(low)
   const b = new Color(high)
   const c = new Color()
-  for (let i = 0; i < p.count; i++) c.lerpColors(a, b, Math.min(1, Math.max(0, (p.getY(i) - from) / (to - from)))).toArray(colors, i * 3)
+  for (let i = 0; i < p.count; i++) {
+    const fleck = 0.16 * Math.sin(p.getX(i) * 6.7 + p.getZ(i) * 5.9) * Math.sin(p.getY(i) * 7.3 + p.getX(i) * 3.1)
+    c.lerpColors(a, b, Math.min(1, Math.max(0, (p.getY(i) - from) / (to - from) + fleck))).toArray(colors, i * 3)
+  }
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
   return geometry
 }
@@ -498,21 +503,21 @@ const species = {
     b.tube(0.42, 0.7, 3, 0x6e5a4b, [0, 1.5, 0], undefined, 8)
     for (let i = 0; i < 5; i++) b.bar([0, 2.4, 0], [Math.sin(i * 1.26) * 2.3, 6.6, Math.cos(i * 1.26) * 2.3], 0.2, 0x6e5a4b)
     const crown = [[0, 8.6, 0, 3.1], [2.6, 7.8, 0.5, 2.3], [-2.4, 7.9, 1, 2.4], [0.4, 7.7, 2.7, 2.3], [-0.4, 7.8, -2.6, 2.4], [1.6, 9.6, -1, 2]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 1 : 2, i).translate(x, y, z), 0x1e5132, 0x3f8a45, 6, 11), 0, [0, 0, 0], undefined, [1, 1, 1]))
+    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i).translate(x, y, z), 0x1e5132, 0x3f8a45, 6, 11), 0, [0, 0, 0], undefined, [1, 1, 1]))
     return b
   },
   round() {
     const b = new Batch()
     b.tube(0.16, 0.27, 3.4, BARK, [0, 1.7, 0], [0, 0, 0.05], 7).bar([0, 2.6, 0], [1.2, 4.6, 0.3], 0.1, BARK).bar([0, 2.6, 0], [-1, 4.7, -0.5], 0.1, BARK)
     const crown = [[0, 6.2, 0, 2.2], [1.5, 5.4, 0.4, 1.5], [-1.4, 5.5, -0.5, 1.6], [0.1, 5.3, 1.5, 1.4], [0.2, 5.4, -1.5, 1.4]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 1 : 2, i + 9).translate(x, y, z), 0x3a7a35, 0x86bf4d, 4.2, 8), 0))
+    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i + 9).translate(x, y, z), 0x3a7a35, 0x86bf4d, 4.2, 8), 0))
     return b
   },
   flower() {
     const b = new Batch()
     b.bar([0, 0, 0], [0.5, 2.6, 0.2], 0.13, BARK).bar([0, 0, 0], [-0.6, 2.6, -0.2], 0.12, BARK).bar([0, 0, 0], [0, 2.7, 0.6], 0.1, BARK)
     const crown = [[0, 4.1, 0, 1.5], [1.1, 3.6, 0.3, 1.1], [-1.1, 3.6, -0.2, 1.1], [0, 3.5, 1.1, 1]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 1 : 2, i + 20).translate(x, y, z), 0x5d8a45, 0xd58bc8, 2.6, 4.3), 0))
+    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i + 20).translate(x, y, z), 0x5d8a45, 0xd58bc8, 2.6, 4.3), 0))
     return b
   },
   palm() {

@@ -14,9 +14,7 @@ function still(people) {
     root.traverse((o) => { if (o.isMesh) list.push(o.geometry.clone().applyMatrix4(o.matrixWorld)) })
     return list
   })
-  const mesh = new Mesh(mergeGeometries(parts), painted)
-  mesh.castShadow = true
-  return mesh
+  return new Mesh(mergeGeometries(parts), painted)
 }
 
 const QUEUE = [
@@ -28,13 +26,15 @@ const QUEUE = [
   { h: 1.68, skin: 4, hairStyle: 'short', top: 0x4c8f3f, bottom: 0x3d4a63 },
 ]
 
+const SHIRTS = [0xf08a62, 0x3aa0a0, 0xf6f4ee, 0x6d4fa0, 0xd8b23a, 0x35506e, 0xc23a35]
+
 /** Toninho's cart as it stands in the square at night: steel, yellow scalloped awning, and the queue. */
 export function hotDog() {
   const [x, z] = toWorld(HOT_DOG)
   const [p, q] = STREET.map(toWorld)
   const group = new Group()
   // Local z looks at the track, local x back along the queue.
-  group.position.set(x, heightAt(x, z), z)
+  group.position.set(x, heightAt(x, z) + 0.02, z)
   group.rotation.y = Math.atan2(q[1] - p[1], -(q[0] - p[0]))
 
   const b = new Batch()
@@ -56,11 +56,21 @@ export function hotDog() {
   for (let i = 0; i < 17; i++) for (const side of [-1, 1]) awning.ball(0.095, 0xffd34d, [-1.44 + i * 0.18, 2.24, side * 0.86], [1, 1, 0.3], 8)
   for (let i = 0; i < 9; i++) for (const side of [-1, 1]) awning.ball(0.095, 0xffd34d, [side * 1.48, 2.24, -0.72 + i * 0.18], [0.3, 1, 1], 8)
   group.add(awning.mesh({ material: toon({ vertexColors: true, emissive: 0xffb01a, emissiveIntensity: 0.3 }) }))
+  // a string of lights from the cart to two poles, over the whole queue
+  const poles = new Batch()
+  const bulbs = new Batch()
+  for (const px of [9.2, 17.6]) poles.tube(0.035, 0.045, 3.5, 0x6d7378, [px, 1.75, 1.45], undefined, 8)
+  for (const [from, to] of [[1.4, 9.2], [9.2, 17.6]]) {
+    const rope = (t) => [from + (to - from) * t, 3.45 - Math.sin(t * Math.PI) * 0.55, 1.45 - (from < 2 ? (1 - t) * 0.9 : 0)]
+    for (let i = 0; i < 12; i++) poles.bar(rope(i / 12), rope((i + 1) / 12), 0.012, 0x2a2c30, 4)
+    for (let i = 1; i < 14; i++) { const [bx, by, bz] = rope(i / 14); bulbs.ball(0.085, 0xffffff, [bx, by - 0.09, bz], undefined, 8) }
+  }
+  group.add(poles.mesh({ cast: false }), bulbs.mesh({ cast: false, material: new MeshBasicMaterial({ color: 0xffdf94 }) }))
   const lamp = new Mesh(new SphereGeometry(0.08, 10, 8), new MeshBasicMaterial({ color: 0xfff2c4 }))
   lamp.position.set(0, 2.05, 0.1)
   group.add(lamp)
 
-  const board = sign('HOT DOG DO TONINHO', 2.7, 0.46, (c, w, h, text) => {
+  const board = sign('HOT DOG DO TONINHO', 3.6, 0.62, (c, w, h, text) => {
     c.fillStyle = '#c8201c'
     c.fillRect(0, 0, w, h)
     c.strokeStyle = '#ffd34d'
@@ -72,21 +82,24 @@ export function hotDog() {
     c.textBaseline = 'middle'
     c.fillText(text, w / 2, h * 0.56, w * 0.92)
   })
-  board.position.set(0, 3.08, 0.3)
+  board.position.set(0, 3.18, 0.3)
   group.add(board)
 
   const toninho = person({ h: 1.72, skin: 1, hairStyle: 'short', cap: 0x1c1c1f, top: 0xf5f1e6, bottom: 0x6f6350 })
   toninho.root.position.set(-0.35, 0, -0.85)
   group.add(toninho.root)
+  Batch.coarse = true
   const helper = person({ h: 1.68, skin: 2, hairColor: 0x9a9a9a, top: 0xf5f1e6, bottom: 0x3a3d44 })
   helper.root.position.set(0.6, 0, -0.9)
-  const line = QUEUE.map((look, i) => {
+  const line = Array.from({ length: 24 }, (_, i) => {
+    const look = { ...QUEUE[i % QUEUE.length], skin: (i * 3 + 1) % 5, ...(i >= QUEUE.length && { top: SHIRTS[i % SHIRTS.length] }) }
     const someone = person(look)
-    someone.root.position.set(i ? 1.05 + i * 0.78 : 0.5, 0, i ? 1 + Math.sin(i * 1.9) * 0.16 : 1.15)
+    someone.root.position.set(i ? 1.05 + i * 0.7 : 0.5, 0, i ? 0.95 + Math.sin(i * 1.9) * 0.18 : 1.1)
     someone.root.rotation.y = i ? -Math.PI / 2 + Math.sin(i * 2.7) * 0.5 : Math.PI
     someone.arms.forEach(({ shoulder, elbow }, side) => { shoulder.rotation.x = -0.15 - ((i + side) % 3) * 0.2; elbow.rotation.x = -((i * 2 + side) % 3) * 0.6 })
     return someone
   })
+  Batch.coarse = false
   group.add(still([helper, ...line]))
   group.userData.update = (t) => {
     toninho.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.x = -0.75 - Math.sin(t * 5 + i * 2.4) * 0.22; elbow.rotation.x = -0.75 })

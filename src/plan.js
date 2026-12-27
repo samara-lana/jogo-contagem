@@ -66,8 +66,8 @@ export const TERRACE = [
 ]
 export const BUST = [2140, 1935]
 export const PICNIC = [1285, 1395]
-// Beside the street, under the big fig: the exact spot is a guess.
-export const HOT_DOG = [1362, 1632]
+// On the pavement behind the railing, above the track.
+export const HOT_DOG = [1290, 1674]
 
 export const CITY_HALL = {
   front: [[1005, 2076], [1727, 3044]],

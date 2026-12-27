@@ -1,5 +1,7 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three'
-import { toon } from './batch.js'
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace,
+} from 'three'
+import { Batch, painted, toon } from './batch.js'
 import {
   BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, HOT_DOG, LAKE, LAKE_CENTER, OPEN_PLAZA, PARK, PETECA_COURTS, PLAY_CIRCLES, PLAYGROUND, ROADS,
   ROUND_PLAZA, SKATE_AREA, STREET, TERRACE, metres, toWorld,
@@ -38,7 +40,7 @@ const [lakeX, lakeZ] = toWorld(LAKE_CENTER)
 /** Ground height: the street and city hall sit above the track, the courts below it. */
 export function heightAt(x, z) {
   const d = fromStreet(x, z)
-  const high = 2.2 * (1 - smooth(4.5, 11, d)) + 2.2 * smooth(-7, -21, d) * (1 - onSteps(x, z))
+  const high = 2.2 * (1 - smooth(7.7, 13, d)) + 2.2 * smooth(-7, -21, d) * (1 - onSteps(x, z))
   const { along, side } = fromCourts(x, z)
   const low = 1.9 * smooth(1, 5, side) * smooth(-9, -3, along) * (1 - smooth(courtLength + 2, courtLength + 9, along))
   const pit = 1.5 * (1 - smooth(5.6, 8.4, Math.hypot(x - lakeX, z - lakeZ)))
@@ -114,7 +116,7 @@ function paint() {
   line([[1650, 830], [1490, 700], [1390, 520]], '#d9cfbd', 42)
   line([[1650, 830], [1330, 800], [1130, 850]], '#d9cfbd', 28)
   poly(LAKE.map(([x, z]) => [x + (x - LAKE_CENTER[0]) * 0.3, z + (z - LAKE_CENTER[1]) * 0.3]), '#8f8468')
-  line([[HOT_DOG[0] - 110, HOT_DOG[1] - 160], [HOT_DOG[0] + 20, HOT_DOG[1] + 10]], '#cdc6b8', 86)
+  line([[HOT_DOG[0] - 200, HOT_DOG[1] - 254], [HOT_DOG[0] + 60, HOT_DOG[1] + 74]], '#cdc6b8', 46)
 
   COURTS.forEach((q) => {
     const mix = (u, v) => [0, 1].map((n) => (q[0][n] * (1 - u) + q[1][n] * u) * (1 - v) + (q[3][n] * (1 - u) + q[2][n] * u) * v)
@@ -143,6 +145,48 @@ function paint() {
   return canvas
 }
 
+const picture = paint()
+let pixels
+
+/** Whether the painted ground is lawn at this spot. */
+function lawn(x, z) {
+  pixels ??= picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data
+  const [u, v] = [[x, MIN[0]], [z, MIN[1]]].map(([value, low]) => Math.round(((value / metres(1) + 1900 - low) / (MAX[0] - MIN[0])) * picture.width))
+  const i = (v * picture.width + u) * 4
+  return pixels[i + 1] > pixels[i] * 1.12 && pixels[i + 1] > pixels[i + 2] * 1.5
+}
+
+/** Tufts of grass and small flowers on the lawn beside the track, where the runner sees it up close. */
+export function meadow() {
+  const blades = new Batch()
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05
+    const lean = 0.35 + (i % 3) * 0.16
+    blades.add(new ConeGeometry(0.028, 0.26 + (i % 2) * 0.09, 3, 1, true), i % 2 ? 0x7db548 : 0x629a3a, [Math.sin(a) * 0.07, 0.12, Math.cos(a) * 0.07], [Math.cos(a) * lean, 0, -Math.sin(a) * lean])
+  }
+  const bloom = new Batch()
+  bloom.bar([0, 0, 0], [0, 0.2, 0], 0.01, 0x5f9a3f, 4).ball(0.05, 0xffffff, [0, 0.22, 0], [1, 0.6, 1], 7).ball(0.022, 0xf6c645, [0, 0.25, 0], undefined, 5)
+  const spots = [[], []]
+  let seed = 11
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 9000 && spots[0].length < 1900; i++) {
+    const p = at(random() * LENGTH)
+    const lateral = (random() < 0.5 ? -1 : 1) * (WIDTH / 2 + 0.3 + random() ** 1.7 * 6)
+    const [x, z] = [p.x - p.tz * lateral, p.z + p.tx * lateral]
+    if (distanceTo(x, z) > WIDTH / 2 + 0.25 && lawn(x, z)) spots[i % 11 ? 0 : 1].push([x, heightAt(x, z), z, random() * 6, 0.7 + random() * 0.7])
+  }
+  const group = new Group()
+  const matrix = new Matrix4()
+  spots.forEach((list, k) => {
+    const mesh = new InstancedMesh((k ? bloom : blades).geometry(), painted, list.length)
+    list.forEach(([x, y, z, turn, size], i) => mesh.setMatrixAt(i, matrix.makeRotationY(turn).scale({ x: size, y: size, z: size }).setPosition(x, y, z)))
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    group.add(mesh)
+  })
+  return group
+}
+
 export function ground() {
   const [x0, z0] = toWorld(MIN)
   const [x1, z1] = toWorld(MAX)
@@ -155,7 +199,7 @@ export function ground() {
     position.setY(i, heightAt(x, z) * (1 - nearTrack) - nearTrack * 0.03)
   }
   geometry.computeVertexNormals()
-  const map = new CanvasTexture(paint())
+  const map = new CanvasTexture(picture)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8
   const mesh = new Mesh(geometry, toon({ map }))

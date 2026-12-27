@@ -1,11 +1,11 @@
 import {
-  BoxGeometry, BufferAttribute, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, Euler, IcosahedronGeometry,
-  Matrix4, Mesh, MeshToonMaterial, NearestFilter, Quaternion, RedFormat, SphereGeometry, TorusGeometry, Vector3,
+  BoxGeometry, BufferAttribute, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, Euler, IcosahedronGeometry, LatheGeometry,
+  LinearFilter, Matrix4, Mesh, MeshToonMaterial, Quaternion, RedFormat, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
-const ramp = new DataTexture(new Uint8Array([120, 176, 228, 255]), 4, 1, RedFormat)
-ramp.minFilter = ramp.magFilter = NearestFilter
+const ramp = new DataTexture(new Uint8Array([112, 132, 172, 214, 240, 255]), 6, 1, RedFormat)
+ramp.minFilter = ramp.magFilter = LinearFilter
 ramp.needsUpdate = true
 
 export const toon = (options = {}) => new MeshToonMaterial({ gradientMap: ramp, ...options })
@@ -17,6 +17,8 @@ const color = new Color()
 
 /** Collects coloured primitives and merges them into a single mesh. */
 export class Batch {
+  /** Set while building crowds seen from afar: about a third of the triangles. */
+  static coarse = false
   parts = []
   base = new Matrix4()
 
@@ -45,10 +47,41 @@ export class Batch {
   box(w, h, d, hex, at, turn, scale) { return this.add(new BoxGeometry(w, h, d), hex, at, turn, scale) }
   tube(top, bottom, h, hex, at, turn, sides = 10) { return this.add(new CylinderGeometry(top, bottom, h, sides), hex, at, turn) }
   cone(r, h, hex, at, turn, sides = 10) { return this.add(new ConeGeometry(r, h, sides), hex, at, turn) }
-  ball(r, hex, at, scale, detail = 12) { return this.add(new SphereGeometry(r, detail, Math.ceil(detail * 0.7)), hex, at, [0, 0, 0], scale) }
-  pill(r, h, hex, at, turn, scale) { return this.add(new CapsuleGeometry(r, h, 4, 10), hex, at, turn, scale) }
+  ball(r, hex, at, scale, detail = 12) { return this.add(new SphereGeometry(r, Batch.coarse ? Math.max(5, Math.round(detail * 0.5)) : detail, Math.ceil(detail * (Batch.coarse ? 0.36 : 0.7))), hex, at, [0, 0, 0], scale) }
+  pill(r, h, hex, at, turn, scale) { return this.add(new CapsuleGeometry(r, h, Batch.coarse ? 2 : 5, Batch.coarse ? 7 : 14), hex, at, turn, scale) }
   ring(r, thick, hex, at, turn, arc = Math.PI * 2) { return this.add(new TorusGeometry(r, thick, 6, 20, arc), hex, at, turn) }
-  rock(r, hex, at, scale, turn = [0, 0, 0]) { return this.add(new IcosahedronGeometry(r, 0), hex, at, turn, scale) }
+
+  /** A sphere from the top down to `reach` radians, leaned back by `lean`: hair, caps, helmets. */
+  dome(r, hex, at, reach, lean = 0, scale) { return this.add(new SphereGeometry(r, Batch.coarse ? 10 : 20, Batch.coarse ? 5 : 12, 0, Math.PI * 2, 0, reach), hex, at, [-lean, 0, 0], scale) }
+
+  /** Spun profile, [radius, height] pairs from the bottom up. */
+  spun(profile, hex, at, turn, scale) { return this.add(new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), Batch.coarse ? 9 : 16), hex, at, turn, scale) }
+
+  /** A weathered boulder with moss where it faces up. */
+  rock(r, hex, at, scale, turn = [0, 0, 0]) {
+    const g = mergeVertices(new IcosahedronGeometry(r, 3).deleteAttribute('uv').deleteAttribute('normal'))
+    const p = g.getAttribute('position')
+    const seed = at[0] * 3.1 + at[2] * 5.7 + r * 11
+    const v = new Vector3()
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).divideScalar(r)
+      const bump = 0.13 * Math.sin(v.x * 2.7 + seed) * Math.cos(v.z * 3.1 - seed) + 0.09 * Math.sin(v.y * 5.3 + v.x * 3.7 + seed * 2) + 0.035 * Math.sin(v.z * 11 + v.x * 9 + seed)
+      v.multiplyScalar(r * Math.min(1, 0.9 + bump))
+      p.setXYZ(i, v.x, v.y, v.z)
+    }
+    g.applyMatrix4(new Matrix4().makeRotationFromEuler(euler.set(...turn)))
+    g.computeVertexNormals()
+    const n = g.getAttribute('normal')
+    const colors = new Float32Array(p.count * 3)
+    const stone = new Color(hex)
+    const moss = new Color(0x6f8a48)
+    for (let i = 0; i < p.count; i++) {
+      const patch = Math.sin(p.getX(i) * 4.1 + seed) * Math.sin(p.getZ(i) * 4.7 - seed)
+      color.copy(stone).multiplyScalar(0.9 + 0.2 * Math.sin(p.getY(i) * 7 + p.getX(i) * 3 + seed) * 0.5 + 0.08).lerp(moss, n.getY(i) > 0.55 && patch > -0.05 ? 0.6 : 0).toArray(colors, i * 3)
+    }
+    g.setAttribute('color', new BufferAttribute(colors, 3))
+    return this.add(g, 0, at, [0, 0, 0], scale)
+  }
 
   /** Straight bar between two points. */
   bar(a, b, r, hex, sides = 6) {

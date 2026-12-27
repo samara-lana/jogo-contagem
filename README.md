@@ -12,7 +12,7 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 - The real track is about 2.4 m wide; it is 3.7 m here so three lanes fit. It is also flat here.
 - The coat of arms on city hall is a plain blue shield on purpose, and no character is copied from the city's Turma do Contagito, whose drawings belong to the city and its artists. The runner is our own pumpkin-headed kid, after the town's old name, Contagem das Abóboras.
 
-- Night falls over the first five laps, and Toninho's hot dog cart opens at dusk. The cart (steel, yellow scalloped awning, a queue along the railing) follows an October 2012 photo on receitas.globo.com; where exactly it stands is a guess.
+- Night falls over the first five laps, and Toninho's hot dog cart opens at dusk. The cart (steel, yellow scalloped awning, a long queue along the railing) follows an October 2012 photo on receitas.globo.com; it stands on the pavement behind the railing.
 - The waterfall starts at the track's edge and drops away from it into a pool below, so from the track only its top shows. No close photo of it was found.
 
 ## Leaderboard
@@ -21,7 +21,7 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 
 ## Sound
 
-Birdsong recorded near Rio Acima, Minas Gerais (Freesound 384097, CC0). Everything else, crickets included, is synthesised in `src/audio.js`.
+Recordings from Freesound, all CC0, cut and levelled into loops: 456830 (jogging track, Ibirapuera Park, São Paulo) with 566891 for the crowd, 163396 and 580130 (children running in a praça) for the playground, 645548 for the skate park, 749951 for the court, 849492 for skateboard wheels, 274481 for bicycles, 686637 for the water, 750836 for the night, 384097 (Rio Acima, Minas Gerais) for the birds, 547408, 633806, 613579, 434108 and 766416 for bell, dog, laughs and trick. The forró from the bars is an original tune, synthesised. `src/audio.js` says what is heard from where.
 
 ## Playtest
 

@@ -1,6 +1,6 @@
 import '@fontsource-variable/grandstander'
 import {
-  Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, PointLight, Scene,
+  Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, PointLight, Raycaster, Scene,
   SphereGeometry, Vector3, WebGLRenderer,
 } from 'three'
 import { fastest, speedAt } from '../server/pace.js'
@@ -8,7 +8,7 @@ import { audio } from './audio.js'
 import { Batch, toon } from './batch.js'
 import { board } from './board.js'
 import { FOODS, food } from './food.js'
-import { ground, heightAt, trackMesh } from './ground.js'
+import { ground, heightAt, meadow, trackMesh } from './ground.js'
 import { hotDog } from './hotdog.js'
 import { evening } from './night.js'
 import { cyclist, dealer, skater, spawn } from './obstacles.js'
@@ -47,7 +47,7 @@ scene.add(sun, sun.target)
 const camera = new PerspectiveCamera(60, 1, 0.1, 700)
 
 const world = scenery()
-scene.add(ground(), trackMesh(), world)
+scene.add(ground(), trackMesh(), meadow(), world)
 const sky = evening(scene, skylight, sun, world.userData.lamps)
 let hours = 0
 
@@ -55,7 +55,7 @@ const stand = hotDog()
 scene.add(stand)
 // One lamp keeps the track ahead readable at night; the other lights the cart, then the picnic.
 const ahead = new PointLight(0xffd9a0, 0, 26, 1.6)
-const warm = new PointLight(0xffb84d, 0, 17, 1.6)
+const warm = new PointLight(0xffb84d, 0, 24, 1.4)
 scene.add(ahead, warm)
 
 const girl = runner()
@@ -111,6 +111,7 @@ const eaters = []
 }
 
 // Kids on wheels all over the square, not only on the track.
+Batch.coarse = true
 const riders = [
   [cyclist, [0x2f7fd0, 0], ROUND_PLAZA.center, 7.4, 3.4, 0], [cyclist, [0xe85a7a, 1], ROUND_PLAZA.center, 5.6, 3, 2.6],
   [cyclist, [0x49b27a, 2], BUST, 5.2, 3.2, 1], [skater, [1], BUST, 7.2, -3, 4],
@@ -128,6 +129,8 @@ const riders = [
     else ride(t * 1.4 + phase)
   }
 })
+
+Batch.coarse = false
 
 const kernels = new InstancedMesh(new SphereGeometry(0.06, 6, 5), toon({ color: 0xfff3c4 }), 40)
 kernels.frustumCulled = false
@@ -513,12 +516,34 @@ map.innerHTML = `<path class="edge" d="${d}"/><path class="path" d="${d}"/><path
 const done = map.querySelector('.done')
 const dot = map.querySelector('.dot')
 
+const WHEELS = { skate: 'roll', ollie: 'roll', bike: 'bike', passer: 'bike', crosser: 'bike' }
+const CHILDREN = ['ball', 'toddler', 'baby']
+
+/** Tells the mixer where the runner is and what is about to go by. */
+function listen() {
+  const here = at(game.s)
+  const wheels = { roll: [0, 0], bike: [0, 0] }
+  for (const o of game.live) {
+    const gap = Math.abs(o.s - game.s)
+    const pan = Math.max(-0.8, Math.min(0.8, (o.x - game.x) / 3))
+    const kind = WHEELS[o.kind]
+    if (kind && o.root.visible && 1 - gap / 22 > wheels[kind][0]) wheels[kind] = [1 - gap / 22, pan]
+    if (!o.heard && gap < 13 && game.state === 'running') {
+      o.heard = true
+      if (CHILDREN.includes(o.kind)) audio.play('laugh', pan)
+      if (o.kind === 'ollie') audio.play('trick', pan)
+    }
+  }
+  const [x, z] = game.finish ? [picnic.position.x, picnic.position.z] : [here.x, here.z]
+  audio.hear({ x, z, tx: here.tx, tz: here.tz, dark: sky.dark, wheels, t: game.t })
+}
+
 function step(dt) {
   game.t += dt
   if (game.state === 'title' || game.state === 'board') frameTitle(dt)
   hours = ease(hours, ['title', 'board'].includes(game.state) ? 0 : Math.min(LAPS, game.s / LENGTH), 4, dt)
   sky.set(hours)
-  audio.dusk(sky.dark)
+  listen()
   stand.visible = hours > OPENS - 0.5
   if (stand.visible) stand.userData.update(game.t)
   if (game.state === 'running') {
@@ -556,7 +581,7 @@ function render() {
   ahead.position.set(front.x, 4.6, front.z)
   ahead.intensity = sky.dark * 42
   if (game.finish) warm.position.copy(picnic.position).add(new Vector3(-0.4, 2.2, -1.2))
-  else stand.localToWorld(warm.position.set(1, 2.6, 2.6))
+  else stand.localToWorld(warm.position.set(4, 3, 3))
   warm.intensity = game.finish || stand.visible ? sky.dark * 36 : 0
   renderer.render(scene, camera)
   if ($('bubble').classList.contains('show')) {
@@ -649,4 +674,4 @@ resize()
 setState('title')
 requestAnimationFrame(loop)
 
-if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look, sky, stand, LENGTH, world, trackAt: at }
+if (location.hash === '#playtest') window.playtest = { GOAL, game, step, render, start, move, camera, renderer, LANES, scene, eye, look, sky, stand, LENGTH, world, audio, trackAt: at, raycaster: () => new Raycaster(), spawn }
