@@ -10,6 +10,7 @@ import { board } from './board.js'
 import { FOODS, food, NAMES } from './food.js'
 import { ground, heightAt, meadow, trackMesh } from './ground.js'
 import { hotDog } from './hotdog.js'
+import { count, english, switchLanguage, tr } from './language.js'
 import { evening } from './night.js'
 import { cyclist, dealer, shiftAt, skater, spawn, STROLLS } from './obstacles.js'
 import { person, runner, sit, stride } from './people.js'
@@ -178,7 +179,7 @@ const PACE = { popcorn: 0.55 }
 function enter(entry, s) {
   const o = spawn({ ...entry, at: s }, game.t, 0, (name) => audio.play(name))
   Object.assign(o, { stroller: true, stroll: STROLLS[entry.look], met: 0, pace: PACE[entry.kind] ?? o.pace, side: entry.side })
-  if (entry.kind === 'popcorn') o.stroll = { until: LAPS + 1, hello: ['Olha a pipoca!', '', 'Pipoca quentinha!', '', ''] }
+  if (entry.kind === 'popcorn') o.stroll = { until: LAPS + 1, hello: tr(['Olha a pipoca!', '', 'Pipoca quentinha!', '', ''], ['Popcorn here!', '', 'Nice warm popcorn!', '', '']) }
   scene.add(o.root)
   game.live.push(o)
   game.strollers.push(o)
@@ -265,7 +266,7 @@ function start() {
   hours = 0
   if (preview === null) board.begin()
   setState('running')
-  hint(phone ? 'Deslize o dedo para desviar' : 'Use ← e → para desviar', 3600)
+  hint(phone ? tr('Deslize o dedo para desviar', 'Swipe to dodge') : tr('Use ← e → para desviar', 'Use ← and → to dodge'), 3600)
 }
 
 function move(direction) {
@@ -340,7 +341,7 @@ function advance(dt) {
       game.basket.push(f.kind)
       audio.play('pick')
       drawList(f.kind)
-      if (FOODS.every((kind) => game.basket.includes(kind))) { showPlace('Cesta completa!'); audio.play('lap') }
+      if (FOODS.every((kind) => game.basket.includes(kind))) { showPlace(tr('Cesta completa!', 'Basket full!')); audio.play('lap') }
       scene.remove(f.mesh)
       return false
     }
@@ -351,7 +352,7 @@ function advance(dt) {
   const lap = Math.floor(game.s / LENGTH)
   if (lap > game.lap && lap < LAPS) {
     game.lap = lap
-    showPlace(lap === LAPS - 1 ? 'Última volta!' : lap === OPENS ? 'Olha o Toninho! O hot dog abriu' : `Volta ${lap + 1}: mais rápido!`)
+    showPlace(lap === LAPS - 1 ? tr('Última volta!', 'Last lap!') : lap === OPENS ? tr('Olha o Toninho! O hot dog abriu', "Toninho's hot dogs are open!") : tr(`Volta ${lap + 1}: mais rápido!`, `Lap ${lap + 1}: faster!`))
     audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
@@ -369,41 +370,53 @@ function arrive() {
   setState('arriving')
 }
 
-const VERDICTS = [[0.35, 'Já?!'], [1, 'Nem uma volta!'], [2, 'Pegando o jeito'], [4, 'Tá com fôlego!'], [7, 'Que pique!'], [LAPS, 'Quase lá!']]
+const VERDICTS = [
+  [0.35, tr('Já?!', 'Already?!')], [1, tr('Nem uma volta!', 'Not even a lap!')], [2, tr('Pegando o jeito', 'Getting the hang of it')],
+  [4, tr('Tá com fôlego!', 'Good lungs!')], [7, tr('Que pique!', 'What a pace!')], [LAPS, tr('Quase lá!', 'So close!')],
+]
 
 function showResult() {
   const won = game.s >= GOAL
   const metres = Math.floor(Math.min(game.s, GOAL))
   const laps = Math.min(LAPS, Math.floor(game.s / LENGTH))
-  $('verdict').textContent = won ? 'Dez voltas!' : VERDICTS.find(([limit]) => game.s / LENGTH < limit)[1]
+  $('verdict').textContent = won ? tr('Dez voltas!', 'Ten laps!') : VERDICTS.find(([limit]) => game.s / LENGTH < limit)[1]
   $('r-laps').textContent = `${laps}/${LAPS}`
-  $('r-far').textContent = `${metres.toLocaleString('pt-BR')} m`
+  $('r-far').textContent = `${count(metres)} m`
   $('r-food').textContent = `${game.basket.length}/${FOODS.length}`
   setState('result')
   $('ranking').replaceChildren()
   if (preview !== null) {
     $('join').hidden = $('rename').hidden = true
-    $('record').textContent = won ? 'É assim que termina para quem completa as 10 voltas.' : ''
-    $('note').textContent = 'Você começou do meio, então esta não vale para o placar.'
+    $('record').textContent = won ? tr('É assim que termina para quem completa as 10 voltas.', 'This is how it ends if you finish all 10 laps.') : ''
+    $('note').textContent = tr('Você começou do meio, então esta não vale para o placar.', "You started partway, so this one doesn't count for the leaderboard.")
     preview = null
     history.replaceState(null, '', location.pathname)
     return
   }
   const missing = FOODS.filter((kind) => !game.basket.includes(kind)).map((kind) => NAMES[kind])
   const best = Number(localStorage.getItem('best-metres')) || 0
-  $('record').textContent = won ? `Chegou pro piquenique em ${clock(game.time)}${missing.length ? `. Faltou ${missing.join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : ' com a cesta completa!'}` : metres > best ? (best ? `Novo recorde! O anterior era ${best.toLocaleString('pt-BR')} m.` : 'Primeiro recorde registrado.') : `Seu recorde é ${best.toLocaleString('pt-BR')} m.`
+  const left = missing.join(', ').replace(/, ([^,]*)$/, tr(' e $1', ' and $1'))
+  const picnicked = tr(
+    `Chegou pro piquenique em ${clock(game.time)}${left ? `. Faltou ${left}.` : ' com a cesta completa!'}`,
+    `You made it to the picnic in ${clock(game.time)}${left ? `. Missing: ${left}.` : ' with a full basket!'}`,
+  )
+  const beaten = best ? tr(`Novo recorde! O anterior era ${count(best)} m.`, `New record! The last one was ${count(best)} m.`) : tr('Primeiro recorde registrado.', 'Your first record is set.')
+  $('record').textContent = won ? picnicked : metres > best ? beaten : tr(`Seu recorde é ${count(best)} m.`, `Your record is ${count(best)} m.`)
   if (metres > best) localStorage.setItem('best-metres', metres)
   game.score = [metres, Math.max(game.time, fastest(metres))]
   $('nickname').value = board.name
   if (board.name) submit(board.name)
-  else askName('Coloque um apelido para entrar no placar')
+  else askName(tr('Coloque um apelido para entrar no placar', 'Pick a nickname to join the leaderboard'))
 }
 
 // ---- leaderboard
 
 const PROBLEMS = {
-  name: 'Esse apelido não dá. Tente outro.', taken: 'Esse apelido já tem dono. Tente outro.', slow: 'Calma! Tente de novo daqui a um minuto.',
-  run: 'Não deu para conferir essa corrida.', offline: 'O placar não respondeu. Seu recorde ficou guardado aqui.',
+  name: tr('Esse apelido não dá. Tente outro.', "That nickname won't do. Try another one."),
+  taken: tr('Esse apelido já tem dono. Tente outro.', 'That nickname is taken. Try another one.'),
+  slow: tr('Calma! Tente de novo daqui a um minuto.', 'Easy! Try again in a minute.'),
+  run: tr('Não deu para conferir essa corrida.', "This run couldn't be checked."),
+  offline: tr('O placar não respondeu. Seu recorde ficou guardado aqui.', "The leaderboard didn't answer. Your record is saved here."),
 }
 
 function askName(text) {
@@ -412,12 +425,12 @@ function askName(text) {
   $('note').textContent = text
 }
 
-const score = ({ metres, seconds }) => (metres >= Math.floor(GOAL) ? `10 voltas em ${clock(seconds)}` : `${metres.toLocaleString('pt-BR')} m`)
+const score = ({ metres, seconds }) => (metres >= Math.floor(GOAL) ? tr(`10 voltas em ${clock(seconds)}`, `10 laps in ${clock(seconds)}`) : `${count(metres)} m`)
 
 function row(rank, entry, you) {
   const li = document.createElement('li')
   li.classList.toggle('you', Boolean(you))
-  for (const text of [`${rank}º`, entry.name, score(entry)]) li.appendChild(document.createElement('span')).textContent = text
+  for (const text of [tr(`${rank}º`, `${rank}.`), entry.name, score(entry)]) li.appendChild(document.createElement('span')).textContent = text
   return li
 }
 
@@ -430,7 +443,7 @@ function drawRanking(list, { top, you }, length) {
 async function submit(name) {
   const mine = game.score
   $('join').hidden = true
-  $('note').textContent = 'Conferindo o placar…'
+  $('note').textContent = tr('Conferindo o placar…', 'Checking the leaderboard…')
   const answer = await board.send(name, ...mine)
   if (game.score !== mine || game.state !== 'result') return
   if (answer.error) {
@@ -440,7 +453,9 @@ async function submit(name) {
   }
   board.name = name
   $('rename').hidden = false
-  $('note').textContent = answer.you.rank === 1 ? (answer.total > 1 ? 'Você está em primeiro!' : 'Você abriu o placar!') : `Você está em ${answer.you.rank}º de ${answer.total}.`
+  const { you: { rank }, total } = answer
+  const first = total > 1 ? tr('Você está em primeiro!', "You're in first place!") : tr('Você abriu o placar!', "You're the first on the leaderboard!")
+  $('note').textContent = rank === 1 ? first : tr(`Você está em ${rank}º de ${total}.`, `You're number ${rank} of ${total}.`)
   drawRanking($('ranking'), answer, 3)
 }
 
@@ -450,14 +465,17 @@ $('join').onsubmit = (e) => {
   $('nickname').blur()
   if (name) submit(name)
 }
-$('rename').onclick = () => { askName('Qual vai ser o apelido?'); $('nickname').focus() }
+$('rename').onclick = () => { askName(tr('Qual vai ser o apelido?', 'What will your nickname be?')); $('nickname').focus() }
 
 $('open-board').onclick = async () => {
   setState('board')
   $('all').replaceChildren()
-  $('all-note').textContent = 'Buscando o placar…'
+  $('all-note').textContent = tr('Buscando o placar…', 'Loading the leaderboard…')
   const answer = await board.top()
-  $('all-note').textContent = answer.error ? 'O placar não respondeu. Tente de novo daqui a pouco.' : answer.total ? `${answer.total} ${answer.total > 1 ? 'pessoas já correram' : 'pessoa já correu'}` : 'Ninguém correu ainda. Abra o placar!'
+  const crowd = answer.total > 1 ? tr('pessoas já correram', 'people have run so far') : tr('pessoa já correu', 'person has run so far')
+  $('all-note').textContent = answer.error
+    ? tr('O placar não respondeu. Tente de novo daqui a pouco.', "The leaderboard didn't answer. Try again in a bit.")
+    : answer.total ? `${answer.total} ${crowd}` : tr('Ninguém correu ainda. Abra o placar!', 'Nobody has run yet. Be the first!')
   if (!answer.error) drawRanking($('all'), answer, 10)
 }
 $('close-board').onclick = () => setState('title')
@@ -620,8 +638,8 @@ function drawPops(dt) {
 }
 
 function drawHud() {
-  $('time').textContent = `Volta ${Math.min(LAPS, Math.floor(game.s / LENGTH) + 1)}/${LAPS}`
-  $('far').textContent = `${Math.floor(game.s).toLocaleString('pt-BR')} m`
+  $('time').textContent = `${tr('Volta', 'Lap')} ${Math.min(LAPS, Math.floor(game.s / LENGTH) + 1)}/${LAPS}`
+  $('far').textContent = `${count(Math.floor(game.s))} m`
   const u = (game.s % LENGTH) / LENGTH
   const [x, z] = [at(game.s).x, at(game.s).z]
   dot.setAttribute('cx', x)
@@ -789,13 +807,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 const speakerIcon = (muted) => `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/>${muted ? '<path d="m15 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4"/>' : '<path d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2"/>'}</svg>`
 function drawSpeaker() {
   $('sound').innerHTML = speakerIcon(audio.muted)
-  $('sound').setAttribute('aria-label', audio.muted ? 'Ligar o som' : 'Desligar o som')
+  $('sound').setAttribute('aria-label', audio.muted ? tr('Ligar o som', 'Turn sound on') : tr('Desligar o som', 'Turn sound off'))
 }
 drawSpeaker()
 $('sound').onclick = () => { audio.toggle(); drawSpeaker() }
 $('pause').onclick = pause
 $('resume').onclick = resume
 $('start').onclick = start
+$('language').onclick = switchLanguage
+if (english) {
+  $('language').textContent = 'Português'
+  $('language').lang = 'pt-BR'
+  $('nickname').placeholder = 'Your nickname'
+  $('privacy').href += '#english'
+}
 $('again').onclick = start
 
 // `#volta5` starts on the fifth lap and `#fim` just before the picnic, to look around; neither counts.
@@ -803,7 +828,7 @@ let preview = null
 function readPreview() {
   const lap = location.hash.match(/^#volta(\d+)$/)
   preview = location.hash === '#fim' ? LAPS : lap ? Math.min(LAPS, Math.max(1, Number(lap[1]))) - 1 : null
-  $('start').textContent = preview === LAPS ? 'Ver o final' : preview === null ? 'Correr' : `Correr da volta ${preview + 1}`
+  $('start').textContent = preview === LAPS ? tr('Ver o final', 'See the ending') : preview === null ? tr('Correr', 'Run') : tr(`Correr da volta ${preview + 1}`, `Run from lap ${preview + 1}`)
 }
 addEventListener('hashchange', () => { if (location.hash !== '#playtest') { readPreview(); setState('title') } })
 readPreview()

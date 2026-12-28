@@ -1,5 +1,6 @@
 import { CylinderGeometry, ExtrudeGeometry, Group, Shape } from 'three'
 import { Batch } from './batch.js'
+import { tr } from './language.js'
 
 /** Half a disc standing on its rind, cut side up. */
 function halfDisc(r, thick) {
@@ -59,7 +60,10 @@ const makers = {
   },
 }
 export const FOODS = Object.keys(makers)
-export const NAMES = { watermelon: 'melancia', apple: 'maçã', cheesebread: 'pão de queijo', juice: 'suco', cake: 'bolo', banana: 'banana' }
+export const NAMES = tr(
+  { watermelon: 'melancia', apple: 'maçã', cheesebread: 'pão de queijo', juice: 'suco', cake: 'bolo', banana: 'banana' },
+  { watermelon: 'watermelon', apple: 'apple', cheesebread: 'cheese bread', juice: 'juice', cake: 'cake', banana: 'banana' },
+)
 
 export function food(kind) {
   const b = new Batch()

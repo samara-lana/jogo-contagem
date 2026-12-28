@@ -1,6 +1,6 @@
 # Contagem game
 
-A game about the landmarks of Contagem, Brazil, one stage per place. Interface in Brazilian Portuguese. The first stage is "Volta na Celt": ten laps of the walking track in Praça Presidente Tancredo Neves, each faster than the last, dodging everyone who shouldn't be on it. One touch ends the run; ten laps end at the school picnic.
+A game about the landmarks of Contagem, Brazil, one stage per place. Interface in Brazilian Portuguese, or English when the browser asks for it first (`src/language.js`). The first stage is "Volta na Celt": ten laps of the walking track in Praça Presidente Tancredo Neves, each faster than the last, dodging everyone who shouldn't be on it. One touch ends the run; ten laps end at the school picnic.
 
 `npm install && npm run dev`
 
