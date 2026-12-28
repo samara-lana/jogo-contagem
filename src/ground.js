@@ -1,10 +1,11 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace,
 } from 'three'
 import { Batch, painted, toon } from './batch.js'
+import { swaying } from './foliage.js'
 import {
   BANDSTAND, CITY_HALL, COURT_WALK, COURTS, HALL_LAWN, HOT_DOG, LAKE, LAKE_CENTER, OPEN_PLAZA, PARK, PETECA_COURTS, PICNIC, PLAY_CIRCLES, PLAYGROUND, ROADS,
-  ROUND_PLAZA, SKATE_AREA, STREET, TERRACE, metres, toWorld,
+  ROUND_PLAZA, SKATE_AREA, STREET, TERRACE, TREES, metres, toWorld,
 } from './plan.js'
 import { at, distanceTo, LENGTH, WIDTH } from './track.js'
 
@@ -54,7 +55,7 @@ const MAX = [3600, 3450]
 const GRID = 180
 
 function paint() {
-  const size = 2048
+  const size = 4096
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const c = canvas.getContext('2d')
@@ -144,51 +145,130 @@ function paint() {
     line([[x, z], [x + 42, z + 54]], '#f1efe8', 7)
   }
   poly([[1450, 2500], [1640, 2350], [1700, 2425], [1510, 2580]], '#b8b1a4')
+  // under the crowns: bare earth, fallen leaves and, below the quaresmeiras, petals
+  const reach = { fig: 4.6, round: 2.7, flower: 2.1, palm: 0.9 }
+  TREES.forEach(([kind, [x, z], scale]) => {
+    const r = (reach[kind] * scale) / metres(1)
+    const g = c.createRadialGradient(x, z, 0, x, z, r)
+    g.addColorStop(0, 'rgba(96,74,48,.6)')
+    g.addColorStop(0.3, 'rgba(84,84,46,.36)')
+    g.addColorStop(1, 'rgba(70,90,44,0)')
+    disc(x, z, r, g)
+    const fallen = { fig: ['#7d6b35', '#9a7b3c', '#5f7434'], round: ['#a58b3f', '#8d9c44'], flower: ['#a45fc2', '#c889d6', '#8447a4'], palm: ['#9c8a5a'] }[kind]
+    for (let i = 0; i < r * 2.4; i++) {
+      const a = random() * 6.283
+      const d = Math.sqrt(random()) * r * 1.15
+      c.globalAlpha = 0.75
+      disc(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.7 + random() * 0.9, fallen[i % fallen.length])
+    }
+    c.globalAlpha = 1
+  })
   return canvas
 }
 
 const picture = paint()
 let pixels
 
-/** Whether the painted ground is lawn at this spot. */
+/** The painted colour at this spot, when it is lawn. */
 function lawn(x, z) {
   pixels ??= picture.getContext('2d').getImageData(0, 0, picture.width, picture.height).data
   const [u, v] = [[x, MIN[0]], [z, MIN[1]]].map(([value, low]) => Math.round(((value / metres(1) + 1900 - low) / (MAX[0] - MIN[0])) * picture.width))
   const i = (v * picture.width + u) * 4
-  return pixels[i + 1] > pixels[i] * 1.12 && pixels[i + 1] > pixels[i + 2] * 1.5
+  return pixels[i + 1] > pixels[i] * 1.12 && pixels[i + 1] > pixels[i + 2] * 1.5 && [pixels[i], pixels[i + 1], pixels[i + 2]]
 }
 
-/** Tufts of grass and small flowers on the lawn beside the track, where the runner sees it up close. */
-export function meadow() {
+/** Grass and small flowers on the lawn beside the track, where the runner sees it up close. */
+export function meadow(tufts) {
   const blanket = toWorld(PICNIC)
-  const blades = new Batch()
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05
-    const lean = 0.35 + (i % 3) * 0.16
-    blades.add(new ConeGeometry(0.028, 0.26 + (i % 2) * 0.09, 3, 1, true), i % 2 ? 0x7db548 : 0x629a3a, [Math.sin(a) * 0.07, 0.12, Math.cos(a) * 0.07], [Math.cos(a) * lean, 0, -Math.sin(a) * lean])
+  const blade = new BufferGeometry()
+  const position = []
+  const color = []
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4
+    const d = 0.03 + (i % 4) * 0.045
+    const [x, z] = [Math.sin(a) * d, Math.cos(a) * d]
+    const tall = 0.13 + ((i * 7) % 5) * 0.034
+    const [lx, lz] = [Math.sin(a + 0.6) * tall * 0.55, Math.cos(a + 0.6) * tall * 0.55]
+    const [wx, wz] = [Math.cos(a * 1.7) * 0.022, Math.sin(a * 1.7) * 0.022]
+    const [mx, mz] = [x + lx * 0.35, z + lz * 0.35]
+    const mid = tall * 0.6
+    position.push(x - wx, 0, z - wz, x + wx, 0, z + wz, mx + wx * 0.8, mid, mz + wz * 0.8)
+    position.push(x - wx, 0, z - wz, mx + wx * 0.8, mid, mz + wz * 0.8, mx - wx * 0.8, mid, mz - wz * 0.8)
+    position.push(mx - wx * 0.8, mid, mz - wz * 0.8, mx + wx * 0.8, mid, mz + wz * 0.8, x + lx, tall, z + lz)
+    for (const up of [0, 0, 1, 0, 1, 1, 1, 1, 2]) color.push(...[[0.78, 0.84, 0.7], [1.08, 1.1, 0.86], [1.5, 1.42, 0.95]][up])
   }
+  blade.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
+  blade.setAttribute('color', new BufferAttribute(new Float32Array(color), 3))
+  // Lit like the lawn it grows from, whichever way it leans.
+  blade.setAttribute('normal', new BufferAttribute(new Float32Array(position.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3))
   const bloom = new Batch()
   bloom.bar([0, 0, 0], [0, 0.2, 0], 0.01, 0x5f9a3f, 4).ball(0.05, 0xffffff, [0, 0.22, 0], [1, 0.6, 1], 7).ball(0.022, 0xf6c645, [0, 0.25, 0], undefined, 5)
   const spots = [[], []]
   let seed = 11
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (let i = 0; i < 9000 && spots[0].length < 1900; i++) {
+  for (let i = 0; i < 40000 && spots[0].length < tufts; i++) {
     const p = at(random() * LENGTH)
-    const lateral = (random() < 0.5 ? -1 : 1) * (WIDTH / 2 + 0.3 + random() ** 1.7 * 6)
+    const lateral = (random() < 0.5 ? -1 : 1) * (WIDTH / 2 + 0.16 + random() ** 1.9 * 7)
     const [x, z] = [p.x - p.tz * lateral, p.z + p.tx * lateral]
     if (Math.hypot(x - blanket[0], z - blanket[1]) < 2.4) continue
-    if (distanceTo(x, z) > WIDTH / 2 + 0.25 && lawn(x, z)) spots[i % 11 ? 0 : 1].push([x, heightAt(x, z), z, random() * 6, 0.7 + random() * 0.7])
+    const here = lawn(x, z)
+    if (distanceTo(x, z) > WIDTH / 2 + 0.12 && here) spots[i % 45 ? 0 : 1].push([x, heightAt(x, z), z, random() * 6, 0.65 + random() * 0.75, here])
   }
   const group = new Group()
   const matrix = new Matrix4()
-  spots.forEach((list, k) => {
-    const mesh = new InstancedMesh((k ? bloom : blades).geometry(), painted, list.length)
-    list.forEach(([x, y, z, turn, size], i) => mesh.setMatrixAt(i, matrix.makeRotationY(turn).scale({ x: size, y: size, z: size }).setPosition(x, y, z)))
+  const tone = new Color()
+  const grass = swaying(toon({ vertexColors: true, side: DoubleSide }), 0.12)
+  const flowers = bloom.geometry()
+  const plots = new Map()
+  spots.forEach((list, k) => list.forEach((spot) => {
+    const plot = `${k}/${Math.floor(spot[0] / 22)}/${Math.floor(spot[2] / 22)}`
+    plots.set(plot, [...(plots.get(plot) ?? []), spot])
+  }))
+  plots.forEach((list, plot) => {
+    const k = Number(plot[0])
+    const mesh = new InstancedMesh(k ? flowers : blade, k ? painted : grass, list.length)
+    list.forEach(([x, y, z, turn, size, here], i) => {
+      mesh.setMatrixAt(i, matrix.makeRotationY(turn).scale({ x: size, y: size, z: size }).setPosition(x, y, z))
+      if (!k) mesh.setColorAt(i, tone.setRGB(...here.map((v) => v / 255), SRGBColorSpace))
+    })
     mesh.receiveShadow = true
-    mesh.frustumCulled = false
+    mesh.computeBoundingSphere()
     group.add(mesh)
   })
   return group
+}
+
+/** Fine grain laid over the painted ground: blades on the lawn, grit on sand and concrete. */
+function grain() {
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const c = canvas.getContext('2d')
+  c.fillStyle = '#808080'
+  c.fillRect(0, 0, size, size)
+  let seed = 23
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  // red carries the lawn, green the hard floors; strokes wrap round the edges
+  for (let i = 0; i < 2600; i++) {
+    const [x, y, a, long] = [random() * size, random() * size, -1.57 + (random() - 0.5) * 1.5, 5 + random() * 12]
+    c.globalCompositeOperation = random() < 0.5 ? 'lighter' : 'multiply'
+    c.strokeStyle = c.globalCompositeOperation === 'lighter' ? `rgb(${20 + random() * 40},0,0)` : `rgb(${150 + random() * 80},255,255)`
+    c.lineWidth = 1 + random() * 1.4
+    for (const ox of [0, -size, size]) for (const oy of [0, -size, size]) {
+      if (x + ox < -20 || x + ox > size + 20 || y + oy < -20 || y + oy > size + 20) continue
+      c.beginPath(); c.moveTo(x + ox, y + oy); c.lineTo(x + ox + Math.cos(a) * long, y + oy + Math.sin(a) * long); c.stroke()
+    }
+  }
+  for (let i = 0; i < 5200; i++) {
+    c.globalCompositeOperation = random() < 0.5 ? 'lighter' : 'multiply'
+    c.fillStyle = c.globalCompositeOperation === 'lighter' ? `rgb(0,${10 + random() * 34},0)` : `rgb(255,${185 + random() * 60},255)`
+    const r = 0.6 + random() ** 3 * 3
+    c.fillRect(random() * size, random() * size, r, r)
+  }
+  const map = new CanvasTexture(canvas)
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.anisotropy = 8
+  return map
 }
 
 export function ground() {
@@ -206,35 +286,80 @@ export function ground() {
   const map = new CanvasTexture(picture)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8
-  const mesh = new Mesh(geometry, toon({ map }))
+  const material = toon({ map })
+  const fine = { value: grain() }
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.fine = fine
+    shader.fragmentShader = `uniform sampler2D fine;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 near = texture2D(fine, vMapUv * 110.0).rg;
+      vec2 wide = texture2D(fine, vMapUv * 17.0 + 0.31).rg;
+      float grass = smoothstep(1.05, 1.3, diffuseColor.g / max(0.02, diffuseColor.r));
+      vec2 rough = (near - 0.5) * 1.5 + (wide - 0.5) * 0.8;
+      diffuseColor.rgb *= 1.0 + mix(rough.g * 0.8, rough.r, grass);`)
+  }
+  const mesh = new Mesh(geometry, material)
   mesh.receiveShadow = true
   return mesh
 }
 
 /** Terracotta pavers with the yellow tactile strip down the middle, as rebuilt in 2025. */
 function pavers() {
+  const size = 1024
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
+  canvas.width = canvas.height = size
   const c = canvas.getContext('2d')
-  c.fillStyle = '#8f5a4c'
-  c.fillRect(0, 0, 512, 512)
+  let seed = 41
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  c.fillStyle = '#7d5245'
+  c.fillRect(0, 0, size, size)
   const columns = 20
-  const w = 512 / columns
-  const tones = ['#c98573', '#bf7b69', '#d19080', '#b97463', '#c58270']
+  const w = size / columns
+  const tall = size / 8
+  const tones = ['#b9705c', '#ad6552', '#c67f69', '#a55e4c', '#bb7a63', '#b56a58', '#cf8d74']
   for (let i = 0; i < columns; i++) {
+    const first = Array.from({ length: 8 }, () => [tones[Math.floor(random() * 7)], random()])
     for (let j = -1; j < 8; j++) {
-      c.fillStyle = tones[(i * 7 + j * 3 + 21) % 5]
-      if (j === 7 && i % 2) c.fillStyle = tones[(i * 7 - 3 + 21) % 5]
-      c.fillRect(i * w + 1.2, j * 64 + (i % 2) * 32 + 1.2, w - 2.4, 64 - 2.4)
+      const [tone, luck] = first[(j + 8) % 8]
+      const [x, y] = [i * w + 2, j * tall + (i % 2) * (tall / 2) + 2]
+      c.fillStyle = tone
+      c.beginPath()
+      c.roundRect(x, y, w - 4, tall - 4, 4)
+      c.fill()
+      // worn edge towards the sun, shade on the other side
+      c.fillStyle = 'rgba(255,225,200,.22)'
+      c.fillRect(x + 2, y, w - 8, 3)
+      c.fillStyle = 'rgba(70,30,22,.2)'
+      c.fillRect(x + 2, y + tall - 8, w - 8, 4)
+      if (luck > 0.8) { c.fillStyle = 'rgba(60,34,28,.13)'; c.fillRect(x, y, w - 4, tall - 4) }
     }
   }
-  c.fillStyle = '#d9a936'
-  c.fillRect(230, 0, 52, 512)
-  c.fillStyle = '#f0c65a'
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) c.fillRect(234 + i * 12, j * 64 + 3, 7, 58)
-  c.fillStyle = '#d8d0c0'
-  c.fillRect(0, 0, 10, 512)
-  c.fillRect(502, 0, 10, 512)
+  for (let i = 0; i < 5200; i++) {
+    c.fillStyle = i % 2 ? 'rgba(255,220,195,.13)' : 'rgba(62,28,20,.15)'
+    const r = 1 + random() * 3
+    c.fillRect(random() * size, random() * size, r, r)
+  }
+  c.fillStyle = '#c9982f'
+  c.fillRect(460, 0, 104, size)
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
+    const [x, y] = [468 + i * 24, j * tall + 6]
+    c.fillStyle = '#a87a1f'
+    c.fillRect(x + 2, y + 3, 14, tall - 12)
+    c.fillStyle = '#ecc055'
+    c.beginPath()
+    c.roundRect(x, y, 14, tall - 12, 6)
+    c.fill()
+  }
+  // concrete kerb, with earth and moss gathered against it
+  for (const [x, inner] of [[0, 22], [size - 22, size - 22]]) {
+    c.fillStyle = '#cfc6b4'
+    c.fillRect(x, 0, 22, size)
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = ['rgba(96,110,52,.4)', 'rgba(92,66,44,.35)', 'rgba(255,250,235,.3)'][i % 3]
+      c.beginPath()
+      c.ellipse(inner + (random() - 0.5) * 14, random() * size, 1 + random() * 3, 1 + random() * 4, 0, 0, 6.283)
+      c.fill()
+    }
+  }
   const map = new CanvasTexture(canvas)
   map.wrapS = map.wrapT = RepeatWrapping
   map.colorSpace = SRGBColorSpace

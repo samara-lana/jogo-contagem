@@ -2,6 +2,8 @@
 const wanted = localStorage.getItem('language') ?? navigator.languages.find((tag) => /^(pt|en)\b/i.test(tag)) ?? 'pt'
 export const english = wanted.toLowerCase().startsWith('en')
 export const tr = (portuguese, inEnglish) => (english ? inEnglish : portuguese)
+/** What people in the square call the runner. The name comes from the city's own character; the drawing here is ours. */
+export const KID = 'Contagito'
 export const count = (number) => number.toLocaleString(tr('pt-BR', 'en-US'))
 
 export function switchLanguage() {

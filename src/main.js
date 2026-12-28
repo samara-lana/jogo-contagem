@@ -1,4 +1,5 @@
-import '@fontsource-variable/grandstander'
+import '@fontsource/sansita/700.css'
+import '@fontsource/sansita/900-italic.css'
 import {
   Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, PointLight, Raycaster, Scene,
   SphereGeometry, Vector3, WebGLRenderer,
@@ -7,6 +8,7 @@ import { fastest, speedAt } from '../server/pace.js'
 import { audio } from './audio.js'
 import { Batch, toon } from './batch.js'
 import { board } from './board.js'
+import { wind } from './foliage.js'
 import { FOODS, food, NAMES } from './food.js'
 import { ground, heightAt, meadow, trackMesh } from './ground.js'
 import { hotDog } from './hotdog.js'
@@ -19,6 +21,9 @@ import { playing } from './play.js'
 import { resting } from './resting.js'
 import { scenery } from './scenery.js'
 import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
+
+// Toninho's board is lettered on a canvas, which needs the font in hand.
+await Promise.race([Promise.allSettled([document.fonts.load('italic 900 40px Sansita')]), new Promise((done) => setTimeout(done, 2500))])
 
 const LAPS = 10
 const GOAL = LENGTH * LAPS
@@ -36,8 +41,8 @@ renderer.shadowMap.type = PCFShadowMap
 let ratio = Math.min(devicePixelRatio, 2)
 
 const scene = new Scene()
-scene.background = new Color(0x79c0ee)
-scene.fog = new Fog(0xb9dcef, 90, 360)
+scene.background = new Color(0x3f97dc)
+scene.fog = new Fog(0xc4e0ec, 70, 430)
 const skylight = new HemisphereLight(0xe6f1ff, 0xb5a98c, 1.8)
 scene.add(skylight)
 const sun = new DirectionalLight(0xfff6e6, 2.35)
@@ -50,7 +55,8 @@ scene.add(sun, sun.target)
 const camera = new PerspectiveCamera(60, 1, 0.1, 700)
 
 const world = scenery()
-scene.add(ground(), trackMesh(), meadow(), world)
+const lawn = meadow(phone ? 6000 : 10000)
+scene.add(ground(), trackMesh(), lawn, world)
 const sky = evening(scene, skylight, sun, world.userData.lamps)
 let hours = 0
 
@@ -352,7 +358,7 @@ function advance(dt) {
   const lap = Math.floor(game.s / LENGTH)
   if (lap > game.lap && lap < LAPS) {
     game.lap = lap
-    showPlace(lap === LAPS - 1 ? tr('Última volta!', 'Last lap!') : lap === OPENS ? tr('Olha o Toninho! O hot dog abriu', "Toninho's hot dogs are open!") : tr(`Volta ${lap + 1}: mais rápido!`, `Lap ${lap + 1}: faster!`))
+    showPlace(lap === LAPS - 1 ? tr('Última volta!', 'Last lap!') : lap === OPENS ? tr('Abriu o lendário Hot Dog do Toninho!', "Toninho's legendary hot dogs are open!") : tr(`Volta ${lap + 1}: mais rápido!`, `Lap ${lap + 1}: faster!`))
     audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
@@ -574,7 +580,7 @@ function frameTitle(dt) {
   const back = wide ? 5.6 : 7.6
   const side = wide ? 1.9 : 0.15
   wantedEye.set(x + OUT[0] * back - OUT[1] * (sway * 0.5) - 0.598 * side, y + 1.25, z + OUT[1] * back + OUT[0] * (sway * 0.5) - 0.802 * side)
-  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 1.5), z - OUT[1] * 6 - 0.802 * side)
+  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 1.22), z - OUT[1] * 6 - 0.802 * side)
   eye.copy(wantedEye)
   look.copy(wantedLook)
 }
@@ -681,6 +687,7 @@ function listen() {
 
 function step(dt) {
   game.t += dt
+  wind.value = game.t
   if (game.state === 'title' || game.state === 'board') frameTitle(dt)
   hours = ease(hours, ['title', 'board'].includes(game.state) ? 0 : Math.min(LAPS, game.s / LENGTH), 4, dt)
   sky.set(hours)
@@ -744,8 +751,13 @@ let slow = 0
 function loop(time) {
   requestAnimationFrame(loop)
   const dt = Math.min(0.05, (time - last) / 1000)
-  // Drop resolution once or twice when the device can't keep up.
-  if (game.state === 'running' && time - last > 24 && time - last < 200) { if (++slow > 50 && ratio > 1) { ratio = Math.max(1, ratio - 0.4); slow = 0; resize() } }
+  // When the device can't keep up, drop resolution a step at a time, then the grass.
+  if (game.state === 'running' && time - last > 24 && time - last < 200) {
+    if (++slow > 50) {
+      slow = 0
+      if (ratio > 1) { ratio = Math.max(1, ratio - 0.4); resize() } else lawn.visible = false
+    }
+  }
   else slow = Math.max(0, slow - 1)
   last = time
   if (game.state === 'paused' || game.manual) return

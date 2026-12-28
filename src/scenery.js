@@ -9,6 +9,7 @@ import { heightAt } from './ground.js'
 import {
   BANDSTAND, BENCHES, BUST, CITY_HALL, COURTS, LAKE, LAKE_CENTER, PARK, ROADS, SKATE_BOWL, STREET, TREES, metres, toWorld,
 } from './plan.js'
+import { crown, leaves } from './foliage.js'
 import { fountain, streaks } from './fountain.js'
 import { glow, tint } from './night.js'
 import { playground } from './play.js'
@@ -367,6 +368,54 @@ function street(b) {
   }
 }
 
+/** A Contagem house: tiled roof or bare slab with its blue water tank, door, gate and a painted skirting. */
+function house(b, windows, { n, h, wall, roof, face }) {
+  const slab = n % 3 === 0
+  const trim = new Color(wall).multiplyScalar(0.7).getHex()
+  b.box(8.4, h + 2, 9.4, wall, [0, h / 2 - 1, 0]).box(8.5, 0.9, 9.5, trim, [0, 0.45, 0])
+  if (slab) {
+    b.box(8.9, 0.22, 9.9, 0xcfc8ba, [0, h + 0.1, 0])
+    for (const [x, z, w, d] of [[0, 4.7, 8.4, 0.18], [0, -4.7, 8.4, 0.18], [4.1, 0, 0.18, 9.4], [-4.1, 0, 0.18, 9.4]]) b.box(w, 0.8, d, wall, [x, h + 0.55, z])
+    b.box(1.5, 0.9, 1.5, 0xbfb6a6, [2, h + 0.6, -2]).tube(0.85, 0.7, 1, 0x2f6fb4, [2, h + 1.5, -2], undefined, 12).tube(0.9, 0.9, 0.12, 0x3f82c8, [2, h + 2.05, -2], undefined, 12)
+  } else {
+    // two slopes, the ridge along the street, ribbed like clay tiles
+    const pitch = 0.4
+    const long = 5.1 / Math.cos(pitch)
+    for (const side of [-1, 1]) {
+      b.box(long, 0.16, 10.4, roof, [side * 2.5, h + 1, 0], [0, 0, -side * pitch])
+      for (let i = 0; i < 9; i++) b.box(long, 0.13, 0.42, new Color(roof).multiplyScalar(i % 3 ? 1.14 : 0.86).getHex(), [side * 2.5, h + 1.1, -4.8 + i * 1.2], [0, 0, -side * pitch])
+    }
+    b.box(0.4, 0.22, 10.5, trim, [0, h + 2.1, 0])
+    for (const z of [-4.62, 4.62]) for (let i = 0; i < 4; i++) b.box(8.2 - i * 2.1, 0.5, 0.16, wall, [0, h + 0.2 + i * 0.44, z])
+  }
+  const front = face * 4.22
+  const floors = h > 5.5 ? [0.28, 0.75] : [0.5]
+  for (const level of floors) {
+    for (const [i, z] of [2.9, 0, -2.9].entries()) {
+      const y = h * level
+      if (i === 1 && level === floors[0]) {
+        b.box(0.12, 2.1, 1.05, [0x6b4630, 0x3f5d4a, 0x8a8f94][n % 3], [front, 1.05, z]).box(0.7, 0.1, 1.7, trim, [front + face * 0.3, 2.4, z])
+        continue
+      }
+      const lit = (n * 7 + i * 3 + floors.indexOf(level)) % 5 < 3
+      b.box(0.1, 1.45, 1.75, 0xf6f2e8, [front, y, z]).box(0.3, 0.1, 1.95, trim, [front + face * 0.08, y - 0.78, z])
+      if (lit) windows.base = b.base
+      ;(lit ? windows : b).box(0.14, 1.2, 1.5, lit ? 0xffffff : 0x55616b, [front, y, z])
+      b.box(0.17, 1.2, 0.07, 0xf6f2e8, [front, y, z]).box(0.17, 0.06, 1.5, 0xf6f2e8, [front, y + 0.15, z])
+    }
+    if (floors.length > 1 && level === floors[1]) b.box(1.1, 0.12, 7.6, 0xcfc8ba, [front + face * 0.5, h * 0.5, 0]).box(0.07, 0.7, 7.6, trim, [front + face * 1, h * 0.5 + 0.4, 0])
+  }
+  // side windows, which is what the square sees of a corner house
+  for (const side of [-1, 1]) for (const x of [-2, 2]) {
+    b.box(1.35, 1.25, 0.1, 0xf6f2e8, [x, h * 0.55, side * 4.72]).box(1.1, 1, 0.14, 0x55616b, [x, h * 0.55, side * 4.72]).box(0.07, 1, 0.17, 0xf6f2e8, [x, h * 0.55, side * 4.72])
+  }
+  // garden wall and gate
+  const yard = face * 7
+  b.box(0.2, 1.5, 6.2, wall, [yard, 0.5, 2.1]).box(0.26, 0.12, 6.3, trim, [yard, 1.3, 2.1])
+  for (let i = 0; i < 9; i++) b.box(0.06, 1.7, 0.06, 0x4a4f55, [yard, 0.6, -1.3 - i * 0.4])
+  b.box(0.07, 0.08, 3.5, 0x4a4f55, [yard, 1.4, -2.9])
+}
+
 function town(b, windows) {
   const walls = [0xf0e3c8, 0xe9cfa4, 0xf4efe6, 0xe5b8a0, 0xd8dcd2, 0xf2d98f, 0xcfd9dd]
   const roofs = [0xc06a43, 0xb35c3a, 0xcd7a50, 0xa95836]
@@ -395,14 +444,7 @@ function town(b, windows) {
             const h = 3.2 + (n % 3) * 1.5
             const y = -1.6 + (n % 4) * 0.4
             b.from(x, Math.max(y, Math.min(2, heightAt(x, z))), z, Math.atan2(bx - ax, bz - az))
-            b.box(8.4, h + 2, 9.4, walls[(n * 5) % 7], [0, h / 2 - 1, 0])
-            b.cone(7.2, 1.9, roofs[(n * 3) % 4], [0, h + 0.95, 0], [0, Math.PI / 4, 0], 4)
-            const face = -side
-            for (const o of [2, -2]) {
-              const lit = (n * 7 + o) % 5 < 3
-              if (lit) windows.base = b.base
-              ;(lit ? windows : b).box(0.12, 1.1, 1.4, lit ? 0xffffff : 0x55616b, [face * 4.25, h * 0.55, o])
-            }
+            house(b, windows, { n, h, wall: walls[(n * 5) % 7], roof: roofs[(n * 3) % 4], face: -side })
           }
         }
       }
@@ -417,60 +459,69 @@ function town(b, windows) {
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2
     b.from(Math.sin(a) * 330, -14, Math.cos(a) * 330)
-    b.ball(62, [0x7ea37a, 0x8cad86, 0x74997a][i % 3], [0, 0, 0], [1.3, 0.38 + ((i * 7) % 5) * 0.05, 1], 9)
+    const tall = 0.38 + ((i * 7) % 5) * 0.05
+    b.ball(62, [0x7ea37a, 0x8cad86, 0x74997a][i % 3], [0, 0, 0], [1.3, tall, 1], 18)
+    // the neighbourhoods that climb them
+    for (let j = 0; j < 26; j++) {
+      const u = (((j * 37 + i * 11) % 29) / 14.5 - 1) * 0.86
+      const v = ((j * 17 + i * 5) % 23) / 23
+      const over = Math.sqrt(Math.max(0, 1 - u * u)) * Math.sin(0.25 + v * 0.75)
+      const back = -Math.sqrt(Math.max(0, 1 - u * u - over * over))
+      const size = 2.2 + (j % 3) * 0.7
+      b.from(Math.sin(a) * 330, -14, Math.cos(a) * 330, a)
+      b.box(size * 1.5, size, size * 1.3, walls[(i + j * 3) % 7], [u * 80, over * 62 * tall + 0.4, back * 62]).box(size * 1.7, size * 0.3, size * 1.5, roofs[j % 4], [u * 80, over * 62 * tall + size * 0.65, back * 62])
+    }
   }
-}
-
-/** A clump of leaves: a sphere pushed in and out by smooth waves, lit from above. */
-function blob(radius, detail, seed) {
-  const g = mergeVertices(new IcosahedronGeometry(radius, detail).deleteAttribute('uv').deleteAttribute('normal'))
-  const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i) / radius, p.getY(i) / radius, p.getZ(i) / radius]
-    const n = 1 + 0.09 * Math.sin(x * 4.3 + seed) * Math.sin(y * 4.9 + seed * 2) + 0.075 * Math.sin(z * 7.1 - seed) * Math.cos(x * 6.3 + seed) + 0.05 * Math.sin(y * 12 + z * 9 + seed * 3)
-    p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n)
+  // blocks of flats downtown, towards the big avenue
+  for (let i = 0; i < 17; i++) {
+    const a = 0.5 + i * 0.075 + (i > 8 ? 2.3 : 0)
+    const up = 16 + ((i * 11) % 7) * 4
+    b.from(Math.sin(a) * 258, 0, Math.cos(a) * 258, a)
+    b.box(9 + (i % 3) * 2, up, 8, [0xdfe3e4, 0xe8d9c2, 0xcdd6dc, 0xe6c9b4][i % 4], [0, up / 2, 0])
+    for (let k = 0; k < up / 3.2 - 1; k++) b.box(9.2 + (i % 3) * 2, 1, 8.2, 0x7d93a3, [0, 2.6 + k * 3.2, 0])
   }
-  g.computeVertexNormals()
-  return g
-}
-
-function shade(geometry, low, high, from, to) {
-  const p = geometry.getAttribute('position')
-  const colors = new Float32Array(p.count * 3)
-  const a = new Color(low)
-  const b = new Color(high)
-  const c = new Color()
-  for (let i = 0; i < p.count; i++) {
-    const fleck = 0.16 * Math.sin(p.getX(i) * 6.7 + p.getZ(i) * 5.9) * Math.sin(p.getY(i) * 7.3 + p.getX(i) * 3.1)
-    c.lerpColors(a, b, Math.min(1, Math.max(0, (p.getY(i) - from) / (to - from) + fleck))).toArray(colors, i * 3)
-  }
-  geometry.setAttribute('color', new BufferAttribute(colors, 3))
-  return geometry
 }
 
 const BARK = 0x6b5140
+const dark = (lobes, hex) => {
+  const b = new Batch()
+  // A dim core, so the sky never shows through the middle of the crown.
+  lobes.forEach(([x, y, z, r]) => b.ball(r * 0.62, hex, [x, y, z], undefined, 9))
+  return b
+}
+/** Trunk that forks low into bent limbs, each reaching for one lobe of the crown. */
+function limbs(b, lobes, { fork, r, hex, stems = 1 }) {
+  for (let i = 0; i < stems; i++) {
+    const a = (i / stems) * 6.283 + 0.4
+    const foot = stems > 1 ? 0.24 : 0
+    b.bar([Math.sin(a) * foot, -0.2, Math.cos(a) * foot], [Math.sin(a) * foot * 2.4, fork, Math.cos(a) * foot * 2.4], r, hex, 7)
+    if (stems === 1) b.cone(r * 1.75, r * 3.4, hex, [0, r * 1.2, 0], undefined, 8)
+  }
+  lobes.forEach(([x, y, z, size], i) => {
+    const a = ((i % stems) / stems) * 6.283 + 0.4
+    const foot = stems > 1 ? 0.58 : 0
+    const from = [Math.sin(a) * foot, fork - 0.1, Math.cos(a) * foot]
+    const elbow = [x * 0.62 + from[0] * 0.2, fork + (y - fork) * 0.42, z * 0.62 + from[2] * 0.2]
+    b.bar(from, elbow, r * 0.62, hex, 6).bar(elbow, [x, y - size * 0.1, z], r * 0.4, hex, 5).ball(r * 0.62, hex, elbow, undefined, 6)
+  })
+  return b
+}
 const species = {
   fig() {
-    const b = new Batch()
-    b.tube(0.42, 0.7, 3, 0x6e5a4b, [0, 1.5, 0], undefined, 8)
-    for (let i = 0; i < 5; i++) b.bar([0, 2.4, 0], [Math.sin(i * 1.26) * 2.3, 6.6, Math.cos(i * 1.26) * 2.3], 0.2, 0x6e5a4b)
-    const crown = [[0, 8.6, 0, 3.1], [2.6, 7.8, 0.5, 2.3], [-2.4, 7.9, 1, 2.4], [0.4, 7.7, 2.7, 2.3], [-0.4, 7.8, -2.6, 2.4], [1.6, 9.6, -1, 2]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i).translate(x, y, z), 0x1e5132, 0x3f8a45, 6, 11), 0, [0, 0, 0], undefined, [1, 1, 1]))
-    return b
+    const lobes = [[0, 8.9, 0, 2.7], [2.9, 7.7, 0.5, 2.2], [-2.7, 7.9, 1, 2.3], [0.5, 7.5, 3, 2.1], [-0.5, 7.7, -2.9, 2.2], [2.2, 8.8, -1.9, 1.9], [-2, 8.9, -1.6, 1.8]]
+    const b = limbs(dark(lobes, 0x16351f), lobes, { fork: 2.5, r: 0.42, hex: 0x5f5044, stems: 2 })
+    return [b, crown(lobes, [0x1b4527, 0x2b6533, 0x4a8a3c, 0x7bab4c], { cards: 30, size: 1.5, seed: 2 })]
   },
   round() {
-    const b = new Batch()
-    b.tube(0.16, 0.27, 3.4, BARK, [0, 1.7, 0], [0, 0, 0.05], 7).bar([0, 2.6, 0], [1.2, 4.6, 0.3], 0.1, BARK).bar([0, 2.6, 0], [-1, 4.7, -0.5], 0.1, BARK)
-    const crown = [[0, 6.2, 0, 2.2], [1.5, 5.4, 0.4, 1.5], [-1.4, 5.5, -0.5, 1.6], [0.1, 5.3, 1.5, 1.4], [0.2, 5.4, -1.5, 1.4]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i + 9).translate(x, y, z), 0x3a7a35, 0x86bf4d, 4.2, 8), 0))
-    return b
+    const lobes = [[0, 6.3, 0, 1.75], [1.6, 5.4, 0.4, 1.35], [-1.5, 5.6, -0.5, 1.45], [0.1, 5.2, 1.6, 1.25], [0.2, 5.5, -1.6, 1.3]]
+    const b = limbs(dark(lobes, 0x2b5a2b), lobes, { fork: 2.3, r: 0.2, hex: BARK })
+    return [b, crown(lobes, [0x2f6a30, 0x4c8f39, 0x7cb346, 0xb1cf5e], { cards: 31, size: 1.5, seed: 4 })]
   },
+  // Quaresmeira, purple as in the photos of the square
   flower() {
-    const b = new Batch()
-    b.bar([0, 0, 0], [0.5, 2.6, 0.2], 0.13, BARK).bar([0, 0, 0], [-0.6, 2.6, -0.2], 0.12, BARK).bar([0, 0, 0], [0, 2.7, 0.6], 0.1, BARK)
-    const crown = [[0, 4.1, 0, 1.5], [1.1, 3.6, 0.3, 1.1], [-1.1, 3.6, -0.2, 1.1], [0, 3.5, 1.1, 1]]
-    crown.forEach(([x, y, z, r], i) => b.add(shade(blob(r, i ? 2 : 3, i + 20).translate(x, y, z), 0x5d8a45, 0xd58bc8, 2.6, 4.3), 0))
-    return b
+    const lobes = [[0, 4.2, 0, 1.25], [1.1, 3.6, 0.3, 0.95], [-1.1, 3.7, -0.2, 0.95], [0, 3.5, 1.1, 0.9], [0.1, 3.6, -1, 0.85]]
+    const b = limbs(dark(lobes, 0x3c5230), lobes, { fork: 1.5, r: 0.13, hex: 0x75614f, stems: 3 })
+    return [b, crown(lobes, [0x46703a, 0x7c4f9b, 0xa35bc4, 0xd596dd], { cards: 62, size: 1.12, seed: 6 })]
   },
   palm() {
     const b = new Batch()
@@ -496,7 +547,7 @@ const species = {
       b.add(leaf, [0x5e9c3f, 0x78b04a, 0x4f8d3a][i % 3])
       for (let j = 0; j < 4; j++) b.bar(spine(j / 4), spine((j + 1) / 4), 0.03, 0x8aa84f, 4)
     }
-    return b
+    return [b]
   },
 }
 
@@ -506,28 +557,71 @@ function trees() {
   const matrix = new Matrix4()
   for (const kind of Object.keys(species)) {
     const list = TREES.filter(([k, at]) => k === kind && distanceTo(...toWorld(at)) > 2.6)
-    const mesh = new InstancedMesh(species[kind]().geometry(), kind === 'palm' ? leafy : painted, list.length)
-    list.forEach(([, at, scale], i) => {
-      const [x, y, z] = spot(at)
-      matrix.compose(new Vector3(x, y - 0.1, z), new Quaternion().setFromAxisAngle(UP, i * 2.4), new Vector3(scale, scale * (0.94 + ((i * 7) % 4) * 0.05), scale))
-      mesh.setMatrixAt(i, matrix)
-    })
-    mesh.castShadow = true
-    mesh.receiveShadow = kind !== 'palm'
-    mesh.computeBoundingSphere()
-    group.add(mesh)
+    const [wood, foliage] = species[kind]()
+    const tone = new Color()
+    for (const [geometry, material] of [[wood.geometry(), kind === 'palm' ? leafy : painted], ...(foliage ? [[foliage, leaves]] : [])]) {
+      const mesh = new InstancedMesh(geometry, material, list.length)
+      list.forEach(([, at, scale], i) => {
+        const [x, y, z] = spot(at)
+        matrix.compose(new Vector3(x, y - 0.1, z), new Quaternion().setFromAxisAngle(UP, i * 2.4), new Vector3(scale, scale * (0.94 + ((i * 7) % 4) * 0.05), scale))
+        mesh.setMatrixAt(i, matrix)
+        // no two trees of the same green
+        if (geometry === foliage) mesh.setColorAt(i, tone.setRGB(0.9 + ((i * 37) % 11) / 44, 0.92 + ((i * 17) % 7) / 44, 0.84 + ((i * 29) % 9) / 40))
+      })
+      // Only the big figs hang over the track; for the others the shadow of the core is enough.
+      mesh.castShadow = geometry !== foliage || kind === 'fig'
+      mesh.receiveShadow = kind !== 'palm' && geometry !== foliage
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+    }
   }
   return group
 }
 
-function clouds() {
-  const b = new Batch()
-  for (let i = 0; i < 13; i++) {
-    const a = i * 0.483 * 2.1
-    b.from(Math.sin(a) * 260, 74 + ((i * 13) % 5) * 13, Math.cos(a) * 260, a)
-    for (let j = 0; j < 5; j++) b.ball(9 + ((i + j * 3) % 4) * 3, 0xffffff, [(j - 2) * 12, Math.sin(j * 2 + i) * 3, 0], [1.3, 0.62, 0.7], 9)
+/** Cumulus with a lit top and a blue-grey belly, painted once per shape. */
+function cumulus(seed) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 256
+  const c = canvas.getContext('2d')
+  let n = seed * 7919 + 11
+  const next = () => (n = (n * 16807) % 2147483647) / 2147483647
+  const puffs = Array.from({ length: 54 }, () => {
+    const x = (next() + next()) / 2
+    const tall = Math.sin(Math.PI * x) ** 0.8
+    return [40 + x * 432, 196 - next() * tall * 128, 14 + tall * 34 * (0.5 + next() * 0.7)]
+  }).sort((p, q) => p[1] - q[1])
+  for (const [ox, oy, tone, alpha] of [[0, 7, '#9db7d6', 0.95], [-2, -1, '#dbe7f3', 0.8], [-7, -9, '#ffffff', 0.72]]) {
+    for (const [x, y, r] of puffs) {
+      const size = r * (tone === '#ffffff' ? 0.78 : 1)
+      const g = c.createRadialGradient(x + ox, y + oy, size * 0.35, x + ox, y + oy, size)
+      g.addColorStop(0, tone)
+      g.addColorStop(1, `${tone}00`)
+      c.globalAlpha = alpha
+      c.fillStyle = g
+      c.fillRect(x + ox - size, y + oy - size, size * 2, size * 2)
+    }
   }
-  return b.mesh({ cast: false, material: tint(new MeshBasicMaterial({ color: 0xffffff, fog: false })) })
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  return map
+}
+
+function clouds() {
+  const group = new Group()
+  const shapes = [1, 2, 3, 4].map((seed) => tint(new MeshBasicMaterial({ map: cumulus(seed), transparent: true, depthWrite: false, fog: false })))
+  const spread = [0, 1.7, 2.9, 4.3, 5.4, 0.9, 3.6, 2.2, 5.9, 4.9, 1.3, 3.2]
+  spread.forEach((a, i) => {
+    const far = i < 7
+    const wide = far ? 150 + (i % 3) * 45 : 230
+    const cloud = new Mesh(new PlaneGeometry(wide, wide * (far ? 0.4 : 0.34)), shapes[i % 4])
+    const up = far ? 62 + ((i * 13) % 4) * 12 : 170 + (i % 3) * 30
+    cloud.position.set(Math.sin(a) * 390, up, Math.cos(a) * 390)
+    cloud.lookAt(0, up * 0.3, 0)
+    cloud.renderOrder = 11
+    group.add(cloud)
+  })
+  return group
 }
 
 export function scenery() {
@@ -545,7 +639,16 @@ export function scenery() {
   const far = new Batch()
   const windows = new Batch()
   town(far, windows)
-  group.add(far.mesh({ cast: false }), windows.mesh({ cast: false, material: glow(0x55616b, 0xffd27a, { vertexColors: true }) }), bulbs)
+  // in wedges round the square, so what is behind the runner is not drawn
+  const wedges = Array.from({ length: 8 }, () => [])
+  const centre = new Vector3()
+  for (const part of far.parts) {
+    part.computeBoundingSphere()
+    centre.copy(part.boundingSphere.center)
+    wedges[part.boundingSphere.radius > 200 ? 0 : Math.floor(((Math.atan2(centre.x, centre.z) + Math.PI) / (Math.PI * 2)) * 7.999)].push(part)
+  }
+  for (const parts of wedges) if (parts.length) { far.parts = parts; group.add(far.mesh({ cast: false })) }
+  group.add(windows.mesh({ cast: false, material: glow(0x55616b, 0xffd27a, { vertexColors: true }) }), bulbs)
   const pool = water()
   const spring = fountain()
   group.add(cityHall(), trees(), pool, spring, wires, clouds())

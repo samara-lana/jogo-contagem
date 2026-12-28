@@ -59,19 +59,24 @@ export function hotDog() {
   lamp.position.set(0, 2.05, 0.1)
   group.add(lamp)
 
-  const board = sign('HOT DOG DO TONINHO', 3.6, 0.62, (c, w, h, text) => {
+  const board = sign('Hot Dog do Toninho', 3.9, 1.16, (c, w, h, text) => {
     c.fillStyle = '#c8201c'
     c.fillRect(0, 0, w, h)
     c.strokeStyle = '#ffd34d'
     c.lineWidth = 10
     c.strokeRect(8, 8, w - 16, h - 16)
-    c.fillStyle = '#fff6da'
-    c.font = `850 ${h * 0.6}px 'Grandstander Variable', Arial, sans-serif`
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.fillText(text, w / 2, h * 0.56, w * 0.92)
+    c.font = `italic 900 ${h * 0.29}px Sansita, Arial, sans-serif`
+    c.fillStyle = '#ffd34d'
+    c.fillText('O lendário', w / 2, h * 0.25)
+    c.font = `italic 900 ${h * 0.46}px Sansita, Arial, sans-serif`
+    c.fillStyle = '#7d0f10'
+    c.fillText(text, w / 2 + 5, h * 0.64 + 6, w * 0.92)
+    c.fillStyle = '#fff6da'
+    c.fillText(text, w / 2, h * 0.64, w * 0.92)
   })
-  board.position.set(0, 3.18, 0.3)
+  board.position.set(0, 3.42, 0.3)
   group.add(board)
 
   const toninho = person({ h: 1.72, skin: 1, hairStyle: 'short', cap: 0x1c1c1f, top: 0xf5f1e6, bottom: 0x6f6350 })

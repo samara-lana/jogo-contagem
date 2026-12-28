@@ -9,7 +9,16 @@ ramp.minFilter = ramp.magFilter = LinearFilter
 ramp.needsUpdate = true
 
 export const toon = (options = {}) => new MeshToonMaterial({ gradientMap: ramp, ...options })
-export const painted = toon({ vertexColors: true })
+/** A thin edge of light round everything, so people and things stand out from what is behind them. */
+function rimmed(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+      outgoingLight *= 1.0 + rim * 0.55 * clamp(normal.y + 0.6, 0.0, 1.0);
+      #include <opaque_fragment>`)
+  }
+  return material
+}
+export const painted = rimmed(toon({ vertexColors: true }))
 
 const euler = new Euler()
 const quaternion = new Quaternion()

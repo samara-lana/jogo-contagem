@@ -1,4 +1,4 @@
-import { Color, Group, Mesh, SphereGeometry, TorusGeometry } from 'three'
+import { BufferAttribute, Color, Group, Mesh, SphereGeometry, TorusGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, painted } from './batch.js'
@@ -181,6 +181,25 @@ export function sit(p) {
   })
 }
 
+/** One segment of the pumpkin: bright on the ridge, burnt in the groove, paler round the stalk, with a few freckles. */
+function rib(a, seed) {
+  const g = new SphereGeometry(0.185, 26, 20)
+  const n = g.getAttribute('normal')
+  const colors = new Float32Array(n.count * 3)
+  const [groove, ridge, crownTone] = [new Color(0xb84a0c), new Color(seed % 2 ? 0xf58220 : 0xf7912f), new Color(0xe9a23a)]
+  const c = new Color()
+  for (let i = 0; i < n.count; i++) {
+    const [x, y, z] = [n.getX(i), n.getY(i), n.getZ(i)]
+    const flat = Math.hypot(x, z) || 1
+    const out = (x * Math.sin(a) + z * Math.cos(a)) / flat
+    c.lerpColors(groove, ridge, Math.min(1, Math.max(0, (out - 0.72) / 0.22)) ** 0.8).lerp(crownTone, Math.max(0, y - 0.72) * 1.6).multiplyScalar(0.84 + 0.16 * Math.min(1, y + 1.1))
+    if (Math.sin(x * 31 + seed * 5) * Math.sin(y * 27 + seed) > 0.93) c.multiplyScalar(1.12)
+    c.toArray(colors, i * 3)
+  }
+  g.setAttribute('color', new BufferAttribute(colors, 3))
+  return g
+}
+
 /** The player: a school kid with a pumpkin for a head, after the town's old name, Contagem das Abóboras. */
 export function runner() {
   const p = person({
@@ -192,7 +211,7 @@ export function runner() {
   const ribs = 10
   for (let i = 0; i < ribs; i++) {
     const a = (i / ribs) * Math.PI * 2
-    b.ball(0.185, i % 2 ? 0xef7d1f : 0xf28d2e, [Math.sin(a) * 0.165, y, Math.cos(a) * 0.165], [1, 1.32, 1], 22)
+    b.add(rib(a, i), 0, [Math.sin(a) * 0.165, y, Math.cos(a) * 0.165], undefined, [1, 1.32, 1])
   }
   for (const side of [-1, 1]) {
     b.ball(0.036, 0x2a1712, [side * 0.112, y + 0.045, 0.332], [1, 1.45, 0.5], 10).ball(0.012, 0xffffff, [side * 0.112 + 0.012, y + 0.07, 0.349], undefined, 6)
@@ -211,6 +230,10 @@ export function runner() {
   const pack = new Batch()
   pack.add(new RoundedBoxGeometry(0.31, 0.38, 0.17, 4, 0.055), 0xf6c645, [0, p.torso * 0.56, -0.2]).add(new RoundedBoxGeometry(0.23, 0.16, 0.07, 3, 0.03), 0xe5a92c, [0, p.torso * 0.42, -0.29])
     .box(0.17, 0.014, 0.012, 0x8a5a12, [0, p.torso * 0.52, -0.325]).ring(0.045, 0.012, 0xd18f1f, [0, p.torso * 0.56 + 0.2, -0.2], undefined, Math.PI)
+  // side pockets, a water bottle, a keyring and the reflective strip of a school bag
+  pack.add(new RoundedBoxGeometry(0.07, 0.17, 0.11, 2, 0.025), 0xe5a92c, [-0.175, p.torso * 0.4, -0.2]).add(new RoundedBoxGeometry(0.07, 0.17, 0.11, 2, 0.025), 0xe5a92c, [0.175, p.torso * 0.4, -0.2])
+    .tube(0.034, 0.034, 0.2, 0x3f9fd0, [0.18, p.torso * 0.56, -0.2]).tube(0.022, 0.026, 0.04, 0xf4f1ea, [0.18, p.torso * 0.56 + 0.12, -0.2])
+    .box(0.23, 0.022, 0.012, 0xf4f1ea, [0, p.torso * 0.76, -0.286]).ball(0.03, 0xe8502a, [-0.09, p.torso * 0.4, -0.335], undefined, 8).bar([-0.09, p.torso * 0.52, -0.33], [-0.09, p.torso * 0.42, -0.335], 0.005, 0x6d7378, 4)
   for (const side of [-1, 1]) pack.pill(0.02, 0.22, 0xd18f1f, [side * 0.1, p.torso * 0.68, 0.115], [0.18, 0, 0])
   p.body.add(pack.mesh())
   p.tail = stalk
