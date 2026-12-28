@@ -41,10 +41,12 @@ const [lakeX, lakeZ] = toWorld(LAKE_CENTER)
 export function heightAt(x, z) {
   const d = fromStreet(x, z)
   const high = 2.2 * (1 - smooth(7.7, 13, d)) + 2.2 * smooth(-7, -21, d) * (1 - onSteps(x, z))
+  // The ground mesh has 1.25 m cells: a rise that starts less than a cell from the edge cuts through the pavers.
+  const rise = smooth(3.75, 7.25, distanceTo(x, z))
   const { along, side } = fromCourts(x, z)
   const low = 1.9 * smooth(1, 5, side) * smooth(-9, -3, along) * (1 - smooth(courtLength + 2, courtLength + 9, along))
   const pit = 1.5 * (1 - smooth(5.6, 8.4, Math.hypot(x - lakeX, z - lakeZ)))
-  return high - low - pit
+  return high * rise - low - pit
 }
 
 const MIN = [400, 250]
