@@ -1,6 +1,6 @@
 import { BufferAttribute, Color, ConeGeometry, Group } from 'three'
 import { Batch } from './batch.js'
-import { tr } from './language.js'
+import { KID, tr } from './language.js'
 import { dog, person, sit, stride, trot } from './people.js'
 import { LANES, LENGTH, place } from './track.js'
 
@@ -118,7 +118,7 @@ const kinds = {
     const { root, ride } = cyclist(color, look)
     root.visible = false
     return {
-      root, box: [0.3, 0.6], says: tr(['Tô passando!', 'Sai da frente!', 'Perdeu, abóbora!'], ['Coming through!', 'Out of the way!', 'Too slow, pumpkin!']),
+      root, box: [0.3, 0.6], says: tr(['Tô passando!', 'Sai da frente!', `Perdeu, ${KID}!`], ['Coming through!', 'Out of the way!', `Too slow, ${KID}!`]),
       update(o, dt, t, gap, v, x) {
         const me = o.s - gap
         if (!o.out) {
@@ -179,7 +179,7 @@ const kinds = {
   ollie({ lane = 1, look = 0 }) {
     const { root, ride } = skater(look)
     return {
-      root, box: [0.36, 0.45], says: tr(['Quebrou minha manobra!', 'Ô, abóbora!', 'Quase acertei!'], ['You ruined my trick!', 'Hey, pumpkin!', 'I nearly had it!']),
+      root, box: [0.36, 0.45], says: tr(['Quebrou minha manobra!', `Ô, ${KID}!`, 'Quase acertei!'], ['You ruined my trick!', `Hey, ${KID}!`, 'I nearly had it!']),
       start: (o) => { o.x = LANES[lane] },
       update(o, dt, t) {
         o.s -= 2.6 * dt
@@ -357,13 +357,13 @@ export const OLD_COUPLE = [
  */
 export const STROLLS = [
   { people: OLD_COUPLE, from: 0, until: 4, pace: 1.15, reach: 0.34, lean: 0.1, box: 0.86, says: tr(['Ô, menino! Olha a gente aqui!', 'Uai, desculpa!', 'Cuidado, meu filho!'], ['Hey, kid! We\'re walking here!', 'Oh my, sorry!', 'Careful, dear!']),
-    hello: tr(['Bom dia, abóbora!', 'Uai, já deu a volta?', 'Esse menino não cansa!', 'De novo? Que fôlego!'], ['Good morning, pumpkin!', 'My, a whole lap already?', 'That kid never gets tired!', 'Again? What lungs!']), bye: tr('Agora a gente vai no Toninho!', "Now we're off to Toninho's!") },
+    hello: tr([`Oi, ${KID}!`, 'Uai, já deu a volta?', 'Esse menino não cansa!', 'De novo? Que fôlego!'], [`Hi, ${KID}!`, 'My, a whole lap already?', 'That kid never gets tired!', 'Again? What lungs!']), bye: tr('Agora a gente vai no Toninho!', "Now we're off to Toninho's!") },
   { people: [{ h: 1.68, skin: 0, hairStyle: 'bun', top: 0x3aa0a0, bottom: 0x24272e }], from: 0, until: 3, pace: 1.6, reach: 0.52, box: 0.34, says: tr(['Ei! Tô treinando!', 'Opa, cuidado!'], ['Hey! I\'m training here!', 'Whoa, careful!']), hello: tr(['', 'Bora, bora!', 'Você de novo!'], ['', 'Let\'s go, let\'s go!', 'You again!']), bye: tr('Minha última volta!', 'My last lap!') },
   { people: [{ h: 1.66, skin: 3, hairStyle: 'curly', top: 0xf6c645, bottom: 0x24272e }, { h: 1.7, skin: 4, hairStyle: 'long', hairColor: 0x6b3d1e, top: 0x7a4fb0, bottom: 0x2f4f8f }], from: 3, until: 7, pace: 1.35, reach: 0.44, box: 0.84,
-    says: tr(['Menina, nem te conto…', 'Ei, olha por onde anda!', 'A gente nem viu!'], ['Girl, you won\'t believe it…', 'Hey, watch where you\'re going!', 'We didn\'t even see you!']), hello: tr(['Aí eu falei pra ela…', 'Menina, e ele correndo!', 'Olha ele aí outra vez!', 'Gente, que pique!'], ['So I said to her…', 'Girl, he\'s still running!', 'There he is again!', 'Wow, what energy!']), bye: tr('Boa noite, abóbora!', 'Good night, pumpkin!') },
+    says: tr(['Menina, nem te conto…', 'Ei, olha por onde anda!', 'A gente nem viu!'], ['Girl, you won\'t believe it…', 'Hey, watch where you\'re going!', 'We didn\'t even see you!']), hello: tr(['Aí eu falei pra ela…', 'Menina, e ele correndo!', 'Olha ele aí outra vez!', 'Gente, que pique!'], ['So I said to her…', 'Girl, he\'s still running!', 'There he is again!', 'Wow, what energy!']), bye: tr(`Boa noite, ${KID}!`, `Good night, ${KID}!`) },
   { people: [{ h: 1.74, skin: 2, hairStyle: 'short', cap: 0xe8502a, top: 0x24272e, bottom: 0x8a8578, trousers: false }], from: 4, until: 8, pace: 1.7, reach: 0.52, box: 0.34, says: tr(['Ô, atenção aí!', 'Opa!'], ['Hey, look out!', 'Whoa!']), hello: tr(['', 'Boa, garoto!', 'Voando baixo!'], ['', 'Nice one, kid!', 'You\'re flying!']), bye: tr('Fui, até amanhã!', "I'm off, see you tomorrow!") },
   { people: [{ h: 1.64, skin: 1, hairStyle: 'long', hairColor: 0x2a1a14, top: 0xe85a7a, bottom: 0x3d4a63 }, { h: 1.78, skin: 0, hairStyle: 'short', top: 0xf6f4ee, bottom: 0x2e3440 }], from: 6, until: 10, pace: 1.05, reach: 0.34, close: true, box: 0.66,
-    says: tr(['Ei, a gente tá namorando!', 'Que susto!'], ['Hey, we\'re on a date!', 'You scared us!']), hello: tr(['Que noite boa, né?', 'Ele ainda tá correndo?', 'Vai, abóbora!', 'Falta pouco!'], ['Lovely night, isn\'t it?', 'Is he still running?', 'Go, pumpkin!', 'Almost there!']), bye: tr('Falta pouco!', 'Almost there!') },
+    says: tr(['Ei, a gente tá namorando!', 'Que susto!'], ['Hey, we\'re on a date!', 'You scared us!']), hello: tr(['Que noite boa, né?', 'Ele ainda tá correndo?', `Vai, ${KID}!`, 'Falta pouco!'], ['Lovely night, isn\'t it?', 'Is he still running?', `Go, ${KID}!`, 'Almost there!']), bye: tr('Falta pouco!', 'Almost there!') },
 ]
 
 // Metres per second along the track, used to meet the runner at the scripted spot.

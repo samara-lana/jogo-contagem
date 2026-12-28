@@ -20,6 +20,9 @@ import { resting } from './resting.js'
 import { scenery } from './scenery.js'
 import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
 
+// Toninho's board is lettered on a canvas, which needs the font in hand.
+await Promise.race([Promise.allSettled([document.fonts.load("850 40px 'Grandstander Variable'")]), new Promise((done) => setTimeout(done, 2500))])
+
 const LAPS = 10
 const GOAL = LENGTH * LAPS
 /** Laps run when Toninho sets up his cart, at dusk. */
@@ -352,7 +355,7 @@ function advance(dt) {
   const lap = Math.floor(game.s / LENGTH)
   if (lap > game.lap && lap < LAPS) {
     game.lap = lap
-    showPlace(lap === LAPS - 1 ? tr('Última volta!', 'Last lap!') : lap === OPENS ? tr('Olha o Toninho! O hot dog abriu', "Toninho's hot dogs are open!") : tr(`Volta ${lap + 1}: mais rápido!`, `Lap ${lap + 1}: faster!`))
+    showPlace(lap === LAPS - 1 ? tr('Última volta!', 'Last lap!') : lap === OPENS ? tr('Abriu o lendário Hot Dog do Toninho!', "Toninho's legendary hot dogs are open!") : tr(`Volta ${lap + 1}: mais rápido!`, `Lap ${lap + 1}: faster!`))
     audio.play('lap')
   }
   if (game.s >= GOAL) arrive()
@@ -574,7 +577,7 @@ function frameTitle(dt) {
   const back = wide ? 5.6 : 7.6
   const side = wide ? 1.9 : 0.15
   wantedEye.set(x + OUT[0] * back - OUT[1] * (sway * 0.5) - 0.598 * side, y + 1.25, z + OUT[1] * back + OUT[0] * (sway * 0.5) - 0.802 * side)
-  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 1.5), z - OUT[1] * 6 - 0.802 * side)
+  wantedLook.set(x - OUT[0] * 6 - 0.598 * side, y + (wide ? 2.4 : 0.62), z - OUT[1] * 6 - 0.802 * side)
   eye.copy(wantedEye)
   look.copy(wantedLook)
 }
