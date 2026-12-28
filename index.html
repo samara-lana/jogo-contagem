@@ -17,17 +17,17 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Volta na Celt">
-  <script type="module" crossorigin src="./assets/index-CUxBsAAt.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CgqncRrE.css">
+  <script type="module" crossorigin src="./assets/index-Dr1nhZap.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CB5GSReY.css">
 </head>
 <body data-state="loading">
-<canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt"></canvas>
+<canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt" data-en-label="A run on the walking track of the Celt square"></canvas>
 <div id="hud">
   <svg id="map" aria-hidden="true"></svg>
   <div id="numbers"><span id="time"></span><span id="far"></span><div id="list" aria-hidden="true"></div></div>
   <div id="buttons">
     <button id="sound" type="button" aria-label="Desligar o som"></button>
-    <button id="pause" type="button" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <button id="pause" type="button" aria-label="Pausar" data-en-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
   </div>
 </div>
 <div id="place" class="plate" aria-live="polite"></div>
@@ -36,26 +36,26 @@
 <section id="title" class="screen">
   <div class="plate big"><h1>Volta na Celt</h1><p>Praça Presidente Tancredo Neves</p></div>
   <div class="actions">
-    <p>A meta são 10 voltas, cada uma mais rápida que a outra. Esbarrou em alguém, acabou.</p>
+    <p data-en="The goal is 10 laps, each one faster than the last. Bump into anyone and it's over.">A meta são 10 voltas, cada uma mais rápida que a outra. Esbarrou em alguém, acabou.</p>
     <button id="start" class="go" type="button">Correr</button>
-    <button id="open-board" class="plain" type="button">Ver o placar</button>
+    <button id="open-board" class="plain" type="button" data-en="Leaderboard">Ver o placar</button>
   </div>
 </section>
-<section id="paused" class="screen"><div class="plate big"><h2>Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button">Continuar</button></div></section>
+<section id="paused" class="screen"><div class="plate big"><h2 data-en="Water break">Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button" data-en="Keep going">Continuar</button></div></section>
 <section id="result" class="screen">
   <div class="plate big"><h2 id="verdict"></h2>
-    <dl><div><dt>Voltas</dt><dd id="r-laps"></dd></div><div><dt>Distância</dt><dd id="r-far"></dd></div><div><dt>Piquenique</dt><dd id="r-food"></dd></div></dl>
+    <dl><div><dt data-en="Laps">Voltas</dt><dd id="r-laps"></dd></div><div><dt data-en="Distance">Distância</dt><dd id="r-far"></dd></div><div><dt data-en="Picnic">Piquenique</dt><dd id="r-food"></dd></div></dl>
     <p id="record"></p>
     <ol id="ranking" class="ranking"></ol>
     <p id="note" aria-live="polite"></p>
-    <form id="join" hidden><input id="nickname" name="nickname" maxlength="14" autocomplete="off" enterkeyhint="send" aria-label="Seu apelido" placeholder="Seu apelido" required><button type="submit">Entrar</button></form>
-    <button id="rename" class="plain" type="button" hidden>Trocar apelido</button></div>
-  <div class="actions"><button id="again" class="go" type="button">Tentar de novo</button></div>
+    <form id="join" hidden><input id="nickname" name="nickname" maxlength="14" autocomplete="off" enterkeyhint="send" aria-label="Seu apelido" data-en-label="Your nickname" placeholder="Seu apelido" required><button type="submit" data-en="Join">Entrar</button></form>
+    <button id="rename" class="plain" type="button" data-en="Change nickname" hidden>Trocar apelido</button></div>
+  <div class="actions"><button id="again" class="go" type="button" data-en="Try again">Tentar de novo</button></div>
 </section>
 <section id="board" class="screen">
-  <div class="plate big"><h2>Placar</h2><p id="all-note" aria-live="polite"></p><ol id="all" class="ranking"></ol></div>
-  <div class="actions"><button id="close-board" class="go" type="button">Voltar</button></div>
+  <div class="plate big"><h2 data-en="Leaderboard">Placar</h2><p id="all-note" aria-live="polite"></p><ol id="all" class="ranking"></ol></div>
+  <div class="actions"><button id="close-board" class="go" type="button" data-en="Back">Voltar</button></div>
 </section>
-<p id="credit">Mapa: © colaboradores do OpenStreetMap · <a href="./privacidade.html">Privacidade</a></p>
+<p id="credit"><span data-en="Map: © OpenStreetMap contributors">Mapa: © colaboradores do OpenStreetMap</span> · <a id="privacy" href="./privacidade.html" data-en="Privacy">Privacidade</a> · <button id="language" type="button" lang="en">English</button></p>
 </body>
 </html>
