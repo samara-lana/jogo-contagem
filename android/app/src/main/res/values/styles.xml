@@ -1,5 +1,5 @@
 <resources>
-    <color name="sky">#79C0EE</color>
+    <color name="sky">#59CFE5</color>
     <style name="Game" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

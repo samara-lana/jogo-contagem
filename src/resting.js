@@ -1,44 +1,29 @@
 import { Group } from 'three'
-import { Batch } from './batch.js'
-import { heightAt } from './ground.js'
-import { person, still } from './people.js'
-import { BENCHES, toWorld } from './plan.js'
+import { Actor } from './actor.js'
+import { beside, heightAt } from './ground.js'
+import { BENCHES, BLEACHERS, toWorld } from './plan.js'
+import { FRUTO } from './shops.js'
 
-/** Sits someone on a bench at `x` along it. `arms` are [forward, out, bend] for the left and the right arm. */
-function seated(look, x, { turn = 0, arms = [[0.5, 0.12, -0.7], [0.5, 0.12, -0.7]], lean = 0, cross = false } = {}) {
-  const p = person({ h: 1.66, ...look })
-  p.root.position.set(x, 0.53 - p.leg, -0.04)
-  p.root.rotation.y = turn
-  p.body.rotation.set(-0.04, 0, lean)
-  p.legs.forEach(({ hip, knee }, i) => { hip.rotation.set(-1.45, 0, (i ? 1 : -1) * 0.12); knee.rotation.x = 1.4 })
-  if (cross) { p.legs[1].hip.rotation.set(-1.72, 0, -0.3); p.legs[1].knee.rotation.x = 1.25 }
-  p.arms.forEach(({ shoulder, elbow }, i) => { const [forward, out, bend] = arms[i]; shoulder.rotation.set(-forward, 0, (i ? 1 : -1) * out); elbow.rotation.x = bend })
-  return p
+/** Sits somebody on a bench at `x` along it. */
+function seated(name, clip, x, turn = 0) {
+  const one = new Actor(name, clip, { scale: 120, seat: true })
+  one.position.set(x, 0.56, 0)
+  one.rotation.y = turn
+  return one
 }
-
-const talk = [[0.4, 0.15, -0.8], [0.6, 0.75, -1.5]]
-const phone = [[0.75, -0.12, -1.3], [0.75, -0.12, -1.3]]
 const company = {
-  couple: (a, b) => [seated(a, -0.24, { turn: 0.12, lean: -0.1, arms: [[0.5, 0.1, -0.6], [0.3, 1.25, -0.5]] }), seated(b, 0.24, { turn: -0.12, lean: 0.14 })],
-  friends: (a, b) => [seated(a, -0.42, { turn: 0.75, arms: talk, cross: true }), seated(b, 0.42, { turn: -0.75, arms: [[0.4, 0.15, -0.8], [0.45, 0.3, -1]] })],
-  alone: (a) => [seated(a, 0.3, { arms: phone, cross: true })],
+  couple: (a, b) => [seated(a, 'cuddle', -0.27, 0.12), seated(b, 'rest', 0.27, -0.12)],
+  friends: (a, b) => [seated(a, 'chat', -0.42, 0.75), seated(b, 'chat', 0.42, -0.75)],
+  alone: (a) => [seated(a, 'phone', 0.3)],
 }
-
-const HER = [
-  { skin: 0, hairStyle: 'curly', top: 0xf6c645, bottom: 0x2f4f8f }, { skin: 1, hairStyle: 'long', hairColor: 0x3a2016, top: 0xe85a7a, bottom: 0x24272e }, { skin: 4, hairStyle: 'bun', hairColor: 0x9a5a2a, top: 0x35847a, bottom: 0x3d4a63 },
-  { skin: 3, hairStyle: 'curly', top: 0xf6f4ee, bottom: 0x7a4fb0 }, { skin: 2, hairStyle: 'long', top: 0x6d4fa0, bottom: 0x4b6fb0, trousers: false },
-]
-const HIM = [
-  { h: 1.76, skin: 1, top: 0x2f6fae, bottom: 0x3d4a63 }, { h: 1.78, skin: 0, hairStyle: 'curly', top: 0xe8502a, bottom: 0x24272e }, { h: 1.7, skin: 2, hairColor: 0xd8d5cf, top: 0xd9d3c4, bottom: 0x5b4a39, glasses: true, belly: 1.25 },
-  { h: 1.75, skin: 3, cap: 0x1f2a44, top: 0x49b27a, bottom: 0x8a8578, trousers: false },
-]
+const HER = ['her0', 'her1', 'her2', 'her3', 'her4']
+const HIM = ['him0', 'him1', 'him2', 'him3']
 // Every bench gets somebody else when the faces change; a gap is an empty bench.
 const TURNS = [['couple', 'friends', 'alone', null], ['friends', 'alone', null, 'couple'], ['alone', 'couple', 'friends', 'couple']]
 
 /** People resting on the benches: couples, friends, someone alone. They stay a few laps, then others come. */
 export function resting() {
   const group = new Group()
-  Batch.coarse = true
   const benches = BENCHES.map(([px, pz, turn], i) => {
     const [x, z] = toWorld([px, pz])
     const seat = new Group()
@@ -50,14 +35,12 @@ export function resting() {
       if (!kind) return null
       const her = HER[(i + shift * 2) % HER.length]
       const him = HIM[(i * 3 + shift) % HIM.length]
-      const mesh = still(company[kind](...(kind === 'couple' ? [him, her] : kind === 'friends' ? [her, HER[(i + shift * 2 + 2) % HER.length]] : [i % 2 ? her : him])))
-      mesh.castShadow = true
-      seat.add(mesh)
-      return mesh
+      const party = new Group().add(...company[kind](...(kind === 'couple' ? [him, her] : kind === 'friends' ? [her, HER[(i + shift * 2 + 2) % HER.length]] : [i % 2 ? her : him])))
+      seat.add(party)
+      return party
     })
     return { x, z, parties, shown: -1 }
   })
-  Batch.coarse = false
   group.userData.update = (shift, at) => {
     for (const bench of benches) {
       const far = Math.hypot(bench.x - at.x, bench.z - at.z) > 45
@@ -66,5 +49,43 @@ export function resting() {
       bench.parties.forEach((party, i) => { if (party) party.visible = i === shift })
     }
   }
+  return group
+}
+
+// On the bleachers: metres along the track, tier from the top, and who.
+const WATCHING = [[196, 1, 'friends'], [203.5, 3, 'alone'], [209, 0, 'couple'], [234, 1, 'couple'], [239, 3, 'friends']]
+// Standing about on the lower floor: map position and turn.
+const BELOW = [
+  [[2740, 2230], 0.9], [[2810, 2330], -1.8], [[2900, 2260], -2.4], [[2860, 2160], 2.6], [[2960, 2720], 0.6], [[3060, 2660], -1.2], [[3040, 2790], -2.2],
+  [[2540, 1660], 1.2], [[2556, 1668], 1.2], [[1905, 1120], -1.6], [[1915, 1098], -1.9], [[2240, 1306], 1.5], [[1880, 850], 0.4], [[2090, 880], 2.4],
+]
+
+/** People on the lower floor and at Fruto Açaí, always there: they show from the track how far down it is. */
+export function downstairs() {
+  const group = new Group()
+  const party = (people, x, y, z, turn) => {
+    const place = new Group().add(...people)
+    place.position.set(x, y, z)
+    place.rotation.y = turn
+    group.add(place)
+  }
+  WATCHING.forEach(([s, tier, kind], i) => {
+    const [x, z] = beside(s, BLEACHERS.inner + BLEACHERS.tread * (tier + 1) - 0.24)
+    const [ox, oz] = beside(s, 20)
+    const [her, him] = [HER[i % HER.length], HIM[(i * 3 + 1) % HIM.length]]
+    const people = company[kind](...(kind === 'friends' ? [her, HER[(i + 2) % HER.length]] : [him, her]))
+    party(people, x, -BLEACHERS.rise * (tier + 1) - 0.44, z, Math.atan2(ox - x, oz - z))
+  })
+  BELOW.forEach(([point, turn], i) => {
+    const [x, z] = toWorld(point)
+    party([new Actor(i % 2 ? HER[(i * 2) % HER.length] : HIM[i % HIM.length], 'stand', { scale: 90 })], x, heightAt(x, z), z, turn)
+  })
+  // at the tables of Fruto Açaí
+  const guests = [[-5.18, 1.57], [-3.62, -1.57], [0.58, -1.57]].map(([at, turn], i) => {
+    const one = seated(i % 2 ? HIM[1] : HER[i], 'chat', 0, turn)
+    one.position.set(at, 0.02, 1.8)
+    return one
+  })
+  party(guests, FRUTO.x, FRUTO.y, FRUTO.z, FRUTO.turn)
   return group
 }

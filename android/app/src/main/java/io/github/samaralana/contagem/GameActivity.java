@@ -26,7 +26,7 @@ public class GameActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF79C0EE);
+        web.setBackgroundColor(0xFF59CFE5);
         setContentView(web);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);

@@ -1,27 +1,27 @@
-import '@fontsource-variable/grandstander'
 import {
-  Color, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, PCFShadowMap, PointLight, Raycaster, Scene,
-  SphereGeometry, Vector3, WebGLRenderer,
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, DirectionalLight, Group, Mesh, PerspectiveCamera, PCFShadowMap, PlaneGeometry, Points, PointsMaterial, Raycaster, Scene, Vector3,
+  WebGLRenderer,
 } from 'three'
 import { fastest, speedAt } from '../server/pace.js'
+import { Actor, cue, direct } from './actor.js'
 import { audio } from './audio.js'
-import { Batch, toon } from './batch.js'
+import { Batch } from './batch.js'
 import { board } from './board.js'
 import { FOODS, food, NAMES } from './food.js'
-import { ground, heightAt, meadow, trackMesh } from './ground.js'
+import { BOWL, ground, heightAt, meadow, trackMesh } from './ground.js'
 import { hotDog } from './hotdog.js'
+import { box, C, canvas, ink, line, on, random, rod } from './ink.js'
 import { count, english, switchLanguage, tr } from './language.js'
-import { evening } from './night.js'
 import { cyclist, dealer, shiftAt, skater, spawn, STROLLS } from './obstacles.js'
-import { person, runner, sit, stride } from './people.js'
-import { CITY_HALL, FOUNTAIN, metres, PICNIC, ROUND_PLAZA, SKATE_BOWL, toWorld } from './plan.js'
+import { air, drawn, sheet } from './paint.js'
+import { BOWL_WALK, CITY_HALL, FOUNTAIN, metres, PICNIC, ROUND_PLAZA, SKATE_LINE, toWorld } from './plan.js'
 import { playing } from './play.js'
-import { resting } from './resting.js'
+import { downstairs, resting } from './resting.js'
 import { scenery } from './scenery.js'
+import { sign } from './sign.js'
+import { evening } from './sky.js'
+import { portrait } from './studio.js'
 import { at, LANES, LENGTH, outline, place, WIDTH } from './track.js'
-
-// Toninho's board is lettered on a canvas, which needs the font in hand.
-await Promise.race([Promise.allSettled([document.fonts.load("850 40px 'Grandstander Variable'")]), new Promise((done) => setTimeout(done, 2500))])
 
 const LAPS = 10
 const GOAL = LENGTH * LAPS
@@ -39,11 +39,8 @@ renderer.shadowMap.type = PCFShadowMap
 let ratio = Math.min(devicePixelRatio, 2)
 
 const scene = new Scene()
-scene.background = new Color(0x79c0ee)
-scene.fog = new Fog(0xb9dcef, 90, 360)
-const skylight = new HemisphereLight(0xe6f1ff, 0xb5a98c, 1.8)
-scene.add(skylight)
-const sun = new DirectionalLight(0xfff6e6, 2.35)
+scene.matrixWorldAutoUpdate = false
+const sun = new DirectionalLight()
 sun.castShadow = true
 sun.shadow.mapSize.setScalar(phone ? 1536 : 2048)
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 34, bottom: -30, near: 1, far: 130 })
@@ -54,25 +51,38 @@ const camera = new PerspectiveCamera(60, 1, 0.1, 700)
 
 const world = scenery()
 scene.add(ground(), trackMesh(), meadow(), world)
-const sky = evening(scene, skylight, sun, world.userData.lamps)
+const sky = evening(scene, world.userData.lamps)
 let hours = 0
 
 const stand = hotDog()
 const players = playing()
 const sitters = resting()
-scene.add(stand, players, sitters)
+scene.add(stand, players, sitters, downstairs())
 // One lamp keeps the track ahead readable at night; the other lights the cart, then the picnic.
-const ahead = new PointLight(0xffd9a0, 0, 26, 1.6)
-const warm = new PointLight(0xffb84d, 0, 24, 1.4)
-scene.add(ahead, warm)
+const [ahead, warm] = air.uLamps.value
 
-const girl = runner()
-scene.add(girl.root)
+const TAU = Math.PI * 2
+const girl = new Actor('kid', 'run', { scale: 215 })
+scene.add(girl)
+for (const [clip, side] of [['run', 0], ['run', 4], ['left1', 4], ['left2', 4], ['right1', 4], ['right2', 4], ['flung', 0], ['dazed', 0]]) cue('kid', clip, side, 215)
+
+/** Two hand-inked rows of squares, black on cream or red on cream, `cols` by `rows` of them. */
+function chequer(cols, rows, tone, seed) {
+  const c = canvas(cols * 64, rows * 64)
+  on(c.getContext('2d'), () => {
+    const r = random(seed)
+    box(0, 0, cols * 64, rows * 64, C.paper)
+    const o = () => (r() * 9 - 4.5).toFixed(1)
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) if ((i + j) % 2) { const [x, y] = [i * 64, j * 64]; ink(`M${x} ${y}l${o()} ${o()}L${x + 64} ${y}l${o()} ${o()}L${x + 64} ${y + 64}l${o()} ${o()}L${x} ${y + 64}l${o()} ${o()}Z`, tone, 2.4); rod(`M${x + 12} ${y + 18 + r() * 20}l${26 + r() * 14} -5`, 5, '#ffffff30') }
+    line(`M3 3H${cols * 64 - 3}V${rows * 64 - 3}H3Z`, 7)
+  })
+  return drawn(c)
+}
 
 function startLine() {
-  const b = new Batch()
-  for (let i = 0; i < 10; i++) for (const row of [0, 1]) b.box(WIDTH / 10, 0.02, 0.3, (i + row) % 2 ? 0xffffff : 0x1b2a41, [(i + 0.5) * (WIDTH / 10) - WIDTH / 2, 0.05, row * 0.3])
-  const mesh = b.mesh({ cast: false, receive: true })
+  const cloth = new Mesh(new PlaneGeometry(WIDTH, 0.6).rotateX(-Math.PI / 2).translate(0, 0.045, 0.15), sheet(chequer(10, 2, C.ink, 4), { shaded: true, bias: 1 }))
+  cloth.receiveShadow = true
+  const mesh = new Group().add(cloth)
   place(mesh, 0, 0)
   return mesh
 }
@@ -85,30 +95,27 @@ const eaters = []
   const [x, z] = toWorld(PICNIC)
   picnic.position.set(x, heightAt(x, z), z)
   const b = new Batch()
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) b.box(0.42, 0.03, 0.42, (i + j) % 2 ? 0xfbf6ec : 0xd9352f, [(i - 2.5) * 0.42, 0.05, (j - 2.5) * 0.42])
-  b.box(0.62, 0.34, 0.42, 0xb9803f, [0, 0.24, 0]).box(0.66, 0.05, 0.46, 0x99662d, [0, 0.42, 0]).ring(0.27, 0.025, 0x99662d, [0, 0.42, 0], undefined, Math.PI)
-  picnic.add(b.mesh({ receive: true }))
-  const crowd = [
-    [-1.7, 0.2, 1.1, { h: 1.3, hairStyle: 'curly', skin: 3 }], [1.7, -0.1, -1.4, { h: 1.34, hairStyle: 'pigtails', skin: 2, hairColor: 0x6b3d1e }],
-    [-1.05, 1.5, 2.5, { h: 1.28, hairStyle: 'short', skin: 0 }], [1.2, 1.5, -2.6, { h: 1.36, hairStyle: 'long', skin: 4, hairColor: 0x9a5a2a }],
-  ]
-  for (const [px, pz, turn, look] of crowd) {
-    const p = person({ head: 0.215, top: 0xf6f4ee, bottom: 0x1f4f8f, stripe: 0x1f4f8f, trousers: false, ...look })
-    p.root.position.set(px, 0, pz)
-    p.root.rotation.y = Math.atan2(-px, -pz)
-    picnic.add(p.root)
+  const cloth = new Mesh(new PlaneGeometry(2.3, 2.3).rotateX(-Math.PI / 2).translate(0, 0.06, 0.1), sheet(chequer(6, 6, C.red, 8), { shaded: true, bias: 1 }))
+  cloth.receiveShadow = true
+  picnic.add(cloth)
+  b.box(0.62, 0.34, 0.42, '#d98a3a', [0, 0.24, 0]).box(0.66, 0.06, 0.46, C.rust, [0, 0.42, 0]).ring(0.27, 0.028, C.rust, [0, 0.42, 0], undefined, Math.PI)
+  for (const y of [0.16, 0.24, 0.32]) b.box(0.64, 0.02, 0.44, C.yellow, [0, y, 0])
+  for (const [px, pz, name] of [[-1.7, 0.2, 'mate0'], [1.2, 0.5, 'mate1'], [-1.05, 1.5, 'mate2'], [0.95, 1.75, 'mate3']]) {
+    const p = new Actor(name, 'picnic')
+    p.position.set(px, 0, pz)
+    p.rotation.y = Math.atan2(-px, -pz)
+    picnic.add(p)
     eaters.push(p)
   }
-  const teacher = person({ h: 1.7, skin: 1, hairStyle: 'bun', hairColor: 0x3a2016, top: 0x35847a, bottom: 0x3d4a63, cap: 0xf0b23a })
-  teacher.root.position.set(-2.5, 0, 1.9)
-  teacher.root.rotation.y = 2.2
-  picnic.add(teacher.root)
+  const teacher = new Actor('teacher', 'wave')
+  teacher.position.set(-2.5, 0, 1.9)
+  teacher.rotation.y = 2.2
+  picnic.add(teacher)
   picnic.userData.teacher = teacher
-  const lantern = new Batch()
-  lantern.tube(0.09, 0.11, 0.05, 0x3a3d44, [0, 0.09, 0]).tube(0.08, 0.08, 0.2, 0xffe6a0, [0, 0.21, 0]).cone(0.11, 0.09, 0x3a3d44, [0, 0.36, 0]).ring(0.07, 0.01, 0x3a3d44, [0, 0.44, 0])
-  const light = lantern.mesh()
-  light.position.set(-0.75, 0.04, -0.75)
-  picnic.add(light)
+  b.tube(0.09, 0.11, 0.05, C.plum, [-0.75, 0.13, -0.75]).cone(0.11, 0.09, C.plum, [-0.75, 0.4, -0.75]).ring(0.07, 0.012, C.ink, [-0.75, 0.48, -0.75])
+  b.lit = 1
+  b.tube(0.08, 0.08, 0.2, '#ffe6a0', [-0.75, 0.25, -0.75])
+  picnic.add(b.mesh())
   FOODS.forEach((kind, i) => {
     const item = food(kind)
     item.position.set(Math.cos(i * 1.05) * 0.8, 0.2, Math.sin(i * 1.05) * 0.8)
@@ -119,13 +126,13 @@ const eaters = []
 }
 
 // Kids on wheels all over the square, not only on the track.
-Batch.coarse = true
 const riders = [
-  [cyclist, [0x2f7fd0, 0], ROUND_PLAZA.center, 7.4, 3.4, 0], [cyclist, [0xe85a7a, 1], ROUND_PLAZA.center, 5.6, 3, 2.6],
-  [cyclist, [0x49b27a, 2], FOUNTAIN, 5.6, 3.2, 1], [skater, [1], FOUNTAIN, 7.4, -3, 4],
-  ...SKATE_BOWL.map(([x, z, radius], i) => [skater, [i], [x, z], metres(radius) * 1.3, 3.4, i * 2]),
+  [cyclist, [0], ROUND_PLAZA.center, 7.4, 3.4, 0], [cyclist, [1], ROUND_PLAZA.center, 5.6, 3, 2.6],
+  [cyclist, [2], FOUNTAIN, 5.6, 3.2, 1], [skater, [1], FOUNTAIN, 7.4, -3, 4],
+  [skater, [3], SKATE_LINE, metres(SKATE_LINE[2]), 3.4, 2],
 ].map(([build, look, centre, radius, speed, phase]) => {
   const { root, ride } = build(...look)
+  root.scaleOf = 94
   scene.add(root)
   const [cx, cz] = toWorld(centre)
   return (dt, t) => {
@@ -138,12 +145,38 @@ const riders = [
   }
 })
 
-Batch.coarse = false
+// One carves high and the other rides the transition down inside the bowl.
+{
+  const wall = new CatmullRomCurve3(BOWL.slice(BOWL_WALK[0], BOWL_WALK[1]).map(([x, z]) => new Vector3(x, 0, z)))
+  const [p, way] = [new Vector3(), new Vector3()]
+  for (const [look, low] of [[3, 0], [2, 1]]) {
+    const { root, ride } = skater(look)
+    root.scaleOf = 65
+    scene.add(root)
+    riders.push((dt, t) => {
+      const a = (t / 8.4 + low / 2) * TAU
+      const f = 0.5 - 0.5 * Math.cos(a)
+      wall.getPointAt(f, p)
+      wall.getTangentAt(f, way)
+      const pump = 0.5 - 0.5 * Math.cos(f * TAU * 3)
+      const inside = low ? 0.85 + 0.44 * pump : 0.09 + 0.58 * pump
+      const x = p.x - way.z * inside
+      const z = p.z + way.x * inside
+      root.position.set(x, heightAt(x, z) + 0.06, z)
+      const u = a % TAU
+      const turned = (when) => { const k = Math.min(1, Math.max(0, u - when + 0.5)); return k * k * (3 - 2 * k) }
+      root.rotation.y = Math.atan2(way.x, way.z) + Math.PI * (turned(Math.PI) + turned(TAU) + turned(0) - 1)
+      ride(a * 2)
+    })
+  }
+}
 
-const kernels = new InstancedMesh(new SphereGeometry(0.06, 6, 5), toon({ color: 0xfff3c4 }), 40)
-kernels.frustumCulled = false
-kernels.visible = false
-scene.add(kernels)
+const kernels = (() => {
+  const c = canvas(64, 64)
+  on(c.getContext('2d'), (p) => { p.translate(32, 33); p.scale(1.5, 1.5); ink('M-12 8Q-20 2 -14 -6Q-13 -15 -4 -13Q3 -20 10 -12Q19 -10 15 0Q18 10 8 12Q0 18 -5 11Q-10 13 -12 8Z', C.paper, 2.6); line('M-5 -2q5 4 10 -2', 2, C.yellow) })
+  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(120), 3))
+  return new Points(geometry, new PointsMaterial({ map: drawn(c), size: 0.17, transparent: true, alphaTest: 0.4 }))
+})()
 const pops = []
 function popcornBurst(origin) {
   pops.length = 0
@@ -171,8 +204,9 @@ function clearRun() {
     game.next = game.deal(meetings())
   }
   drawList()
-  girl.body.rotation.set(0, 0, 0)
-  girl.legs.concat(girl.arms).forEach((part) => Object.values(part).forEach((g) => g.rotation.set(0, 0, 0)))
+  sway = 0
+  girl.lean = 0
+  girl.visible = true
 }
 
 // ---- people who keep walking round, met again and again
@@ -363,7 +397,7 @@ function advance(dt) {
 
 function arrive() {
   game.finish = 0.0001
-  game.from = girl.root.position.clone()
+  game.from = girl.position.clone()
   audio.play('finish')
   $('place').classList.remove('show')
   $('hint').classList.remove('show')
@@ -487,31 +521,11 @@ $('close-board').onclick = () => setState('title')
 
 const list = $('list')
 const icons = {}
-/** Photographs each food once, so the list shows the same things that are on the track. */
+/** The same drawings that wait on the track. */
 function drawIcons() {
-  const size = 96
-  const set = new Scene()
-  set.add(new HemisphereLight(0xffffff, 0xb8b0a0, 2.4))
-  const lamp = new DirectionalLight(0xffffff, 2)
-  lamp.position.set(1, 2, 3)
-  const lens = new PerspectiveCamera(24, 1, 0.1, 10)
-  lens.position.set(0.5, 0.55, 1.75)
-  lens.lookAt(0, 0.03, 0)
-  set.add(lamp)
-  set.background = new Color(0x123e7c)
-  renderer.setPixelRatio(1)
-  renderer.setSize(size, size, false)
   for (const kind of FOODS) {
-    const item = food(kind)
-    item.rotation.y = kind === 'cake' ? 0.5 : 0
-    set.add(item)
-    renderer.render(set, lens)
-    set.remove(item)
-    const icon = document.createElement('canvas')
-    icon.width = icon.height = size
-    icon.getContext('2d').drawImage(renderer.domElement, 0, 0)
-    icons[kind] = icon
-    list.append(icon)
+    icons[kind] = portrait(`food-${kind}`, 'show', 0, 0, 96)
+    list.append(icons[kind])
   }
 }
 
@@ -529,26 +543,33 @@ const look = new Vector3()
 const wantedEye = new Vector3()
 const wantedLook = new Vector3()
 
-function poseRunner() {
-  place(girl.root, game.s, game.x)
-  girl.root.position.y = 0.05
-  stride(girl, game.phase, Math.min(1.15, 0.35 + game.v * 0.07), 1.5, 1.5)
-  girl.body.rotation.x = 0.06 + game.v * 0.009
-  girl.body.rotation.z = (game.x - LANES[game.lane]) * 0.2
-  girl.tail.rotation.x = Math.sin(game.phase * 2) * 0.16 - 0.1
-  girl.tail.rotation.z = Math.sin(game.phase) * 0.2
+/** How far he has thrown himself sideways, -1 to 1: quick to go, slower to straighten up. Only for the drawing. */
+let sway = 0
+function poseRunner(dt) {
+  place(girl, game.s, game.x)
+  girl.position.y = 0.05
+  const aside = LANES[game.lane] - game.x
+  const going = Math.abs(aside) > 0.3 ? Math.sign(aside) : 0
+  sway = ease(sway, going, going ? 26 : 10, dt)
+  const far = Math.abs(sway) > 0.62 ? 2 : Math.abs(sway) > 0.2 ? 1 : 0
+  girl.flip = false
+  girl.close = 4
+  girl.show(far ? `${sway > 0 ? 'right' : 'left'}${far}` : 'run', game.phase / TAU)
+  girl.lean = sway * 0.08
 }
 
 /** Bounces off, lands sitting, and the pumpkin keeps wobbling. */
 function frameFall(dt) {
   game.fall += dt
   const f = Math.min(1, game.fall / 0.55)
-  place(girl.root, game.s - f * 1.7, game.x + game.shove * f * 0.35)
-  girl.root.position.y = 0.05 + Math.sin(f * Math.PI) * 0.75
-  sit(girl)
-  girl.body.rotation.set(f < 1 ? -Math.sin(f * Math.PI) * 0.7 : 0, 0, f < 1 ? 0 : Math.sin(game.fall * 9) * 0.16 * Math.exp(-(game.fall - 0.55) * 2))
-  girl.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(f < 1 ? -1.6 : 0.5, 0, (i ? 1 : -1) * (f < 1 ? 1.6 : 0.5)); elbow.rotation.x = -0.2 })
-  girl.root.rotation.y += Math.PI * Math.min(1, game.fall / 0.55) * 0.86
+  place(girl, game.s - f * 1.7, game.x + game.shove * f * 0.35)
+  girl.position.y = 0.05 + Math.sin(f * Math.PI) * 0.75
+  girl.rotation.y += Math.PI * f * 0.86
+  girl.flip = f < 1 && game.shove < 0
+  girl.close = f < 1 ? null : 0
+  girl.air = girl.position.y - 0.05
+  girl.show(f < 1 ? 'flung' : 'dazed', f < 1 ? 0 : game.fall * 1.1)
+  girl.lean = f < 1 ? -game.shove * Math.sin(f * Math.PI) * 0.5 : Math.sin(game.fall * 9) * 0.1 * Math.exp(-(game.fall - 0.55) * 2)
   const here = at(game.s)
   const beside = game.x + game.shove * 0.35
   wantedEye.set(here.x - here.tx * 6.6 - here.tz * beside, 2.5, here.z - here.tz * 6.6 + here.tx * beside)
@@ -567,12 +588,14 @@ function frameTitle(dt) {
   const x = hallX + OUT[0] * 35
   const z = hallZ + OUT[1] * 35
   const y = heightAt(x, z)
-  girl.root.position.set(x, y + 0.02, z)
-  girl.root.rotation.y = Math.atan2(OUT[0], OUT[1]) + 0.35
-  girl.root.visible = true
-  stride(girl, game.t * 9, 0.5, 1.2, 1.4)
-  girl.body.rotation.set(0.04, 0, 0)
-  girl.tail.rotation.z = Math.sin(game.t * 9) * 0.3
+  girl.position.set(x, y + 0.02, z)
+  girl.rotation.y = Math.atan2(OUT[0], OUT[1])
+  girl.visible = true
+  girl.flip = false
+  girl.close = null
+  girl.air = 0
+  girl.lean = 0
+  girl.show('run', (game.t * 9) / TAU)
   const sway = Math.sin(game.t * 0.25) * 0.6
   const back = wide ? 5.6 : 7.6
   const side = wide ? 1.9 : 0.15
@@ -603,21 +626,23 @@ function frameFinish(dt) {
   const f = Math.min(1, game.finish / 1.5)
   const p = picnic.position
   const seat = new Vector3(p.x + 0.08, p.y, p.z + 1.72)
-  girl.root.visible = true
+  girl.visible = true
+  girl.flip = false
+  girl.close = null
+  girl.air = 0
+  girl.lean = 0
   if (f < 1) {
     // round the blanket to the free place on the far side
     const bend = new Vector3(p.x + 3, p.y, p.z + 1.2)
-    const before = girl.root.position.clone()
-    girl.root.position.set(...['x', 'y', 'z'].map((k) => game.from[k] * (1 - f) ** 2 + 2 * bend[k] * f * (1 - f) + seat[k] * f * f))
-    girl.root.rotation.y = Math.atan2(girl.root.position.x - before.x, girl.root.position.z - before.z)
+    const before = girl.position.clone()
+    girl.position.set(...['x', 'y', 'z'].map((k) => game.from[k] * (1 - f) ** 2 + 2 * bend[k] * f * (1 - f) + seat[k] * f * f))
+    girl.rotation.y = Math.atan2(girl.position.x - before.x, girl.position.z - before.z)
     game.phase += dt * 11
-    stride(girl, game.phase, 0.8, 1.2, 1.4)
+    girl.show('run', game.phase / TAU)
   } else {
-    girl.root.position.copy(seat)
-    girl.root.rotation.y = Math.PI
-    sit(girl)
-    girl.body.rotation.set(0, 0, 0)
-    girl.arms.forEach(({ shoulder, elbow }, i) => { shoulder.rotation.set(-0.4, 0, (i ? 1 : -1) * (2.3 + Math.sin(game.t * 9) * 0.3) * (game.finish < 3.4 ? 1 : 0.16)); elbow.rotation.x = -0.3 })
+    girl.position.copy(seat)
+    girl.rotation.y = Math.PI
+    girl.show('cheer', game.t * (game.finish < 3.4 ? 1.4 : 0.7))
   }
   const drift = Math.sin(game.t * 0.2) * 0.5
   const wide = camera.aspect > 1
@@ -628,16 +653,16 @@ function frameFinish(dt) {
   if (game.state === 'arriving' && game.finish > 2.9) showResult()
 }
 
-const matrix = new Matrix4()
 function drawPops(dt) {
   kernels.visible = pops.length > 0
+  const spots = kernels.geometry.getAttribute('position')
   pops.forEach((k, i) => {
     k.v.y -= 11 * dt
     k.p.addScaledVector(k.v, dt)
     if (k.p.y < 0.08) { k.p.y = 0.08; k.v.set(k.v.x * 0.5, Math.abs(k.v.y) * 0.3, k.v.z * 0.5) }
-    kernels.setMatrixAt(i, matrix.setPosition(k.p))
+    spots.setXYZ(i, k.p.x, k.p.y, k.p.z)
   })
-  kernels.instanceMatrix.needsUpdate = true
+  spots.needsUpdate = true
 }
 
 function drawHud() {
@@ -688,7 +713,7 @@ function step(dt) {
   hours = ease(hours, ['title', 'board'].includes(game.state) ? 0 : Math.min(LAPS, game.s / LENGTH), 4, dt)
   sky.set(hours)
   listen()
-  const runnerAt = game.state === 'title' || game.state === 'board' ? girl.root.position : at(game.s)
+  const runnerAt = game.state === 'title' || game.state === 'board' ? girl.position : at(game.s)
   const shift = shiftAt(game.s)
   players.userData.update(game.t, shift, runnerAt)
   sitters.userData.update(shift, runnerAt)
@@ -697,41 +722,41 @@ function step(dt) {
   if (stand.visible) stand.userData.update(game.t)
   if (game.state === 'running') {
     advance(dt)
-    if (game.state === 'running') { poseRunner(); frameRun(dt); drawHud() }
+    if (game.state === 'running') { poseRunner(dt); frameRun(dt); drawHud() }
   }
   if (game.fall) frameFall(dt)
   else if (game.finish) frameFinish(dt)
   for (const o of game.live) {
-    if (!o.hit) o.update(o, dt, game.t, o.s - game.s, game.v, game.x)
+    if (o.hit) continue
+    o.update(o, dt, game.t, o.s - game.s, game.v, game.x)
+    // Beside the track the ground goes up and down.
+    if (Math.abs(o.x) > 2.6) o.root.position.y = heightAt(o.root.position.x, o.root.position.z)
   }
   for (const f of game.food) {
     f.mesh.position.y = 0.72 + Math.sin(game.t * 4 + f.s) * 0.09
-    f.mesh.rotation.y = game.t * 2.2
+    f.mesh.show('track', game.t * 1.4 + f.s)
   }
-  eaters.forEach((p, i) => {
-    sit(p)
-    p.arms.forEach(({ shoulder, elbow }, side) => { shoulder.rotation.set(-0.7 - Math.max(0, Math.sin(game.t * 2 + i * 1.7 + side)) * 0.7, 0, (side ? 1 : -1) * 0.25); elbow.rotation.x = -1 })
-  })
-  const wave = picnic.userData.teacher.arms[1]
-  wave.shoulder.rotation.z = 2.6
-  wave.elbow.rotation.z = Math.sin(game.t * 7) * 0.5
+  eaters.forEach((p, i) => p.show('picnic', game.t * 0.32 + i * 0.27))
+  picnic.userData.teacher.show('wave', (game.t * 7) / TAU)
   for (const roll of riders) roll(dt, game.t)
-  world.userData.flow.offset.y += dt * 0.9
+  world.userData.flow.value += dt * 0.9
   drawPops(dt)
 }
 
+const spotlit = new Vector3()
 function render() {
   camera.position.copy(eye)
   camera.lookAt(look)
-  const focus = game.state === 'title' || game.state === 'board' ? girl.root.position : game.finish ? picnic.position : (({ x, z }) => new Vector3(x, 0, z))(at(game.s + 14))
+  const focus = game.state === 'title' || game.state === 'board' ? girl.position : game.finish ? picnic.position : (({ x, z }) => new Vector3(x, 0, z))(at(game.s + 14))
   sun.target.position.copy(focus)
   sun.position.copy(focus).add(new Vector3(...sky.from))
   const front = at(game.s + 1)
-  ahead.position.set(front.x, 4.6, front.z)
-  ahead.intensity = sky.dark * 42
-  if (game.finish) warm.position.copy(picnic.position).add(new Vector3(-0.6, 2.3, -1.6))
-  else stand.localToWorld(warm.position.set(4, 3, 3))
-  warm.intensity = game.finish || stand.visible ? sky.dark * (game.finish ? 13 : 36) : 0
+  ahead.set(front.x, 4.6, front.z, sky.dark * 0.2)
+  if (game.finish) spotlit.copy(picnic.position).add({ x: -0.6, y: 2.3, z: -1.6 })
+  else stand.localToWorld(spotlit.set(4, 3, 3))
+  warm.set(spotlit.x, spotlit.y, spotlit.z, game.finish || stand.visible ? sky.dark * (game.finish ? 0.55 : 0.9) : 0)
+  scene.updateMatrixWorld()
+  direct(renderer, scene, camera, Boolean(game.manual))
   renderer.render(scene, camera)
   if ($('bubble').classList.contains('show')) {
     const p = (speaker ? anchor.copy(speaker.position).setY(2.1) : anchor).clone().project(camera)
@@ -762,6 +787,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = camera.aspect > 1 ? 52 : 63
   camera.updateProjectionMatrix()
+  air.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / renderer.domElement.height
   if (game.state === 'paused') render()
 }
 addEventListener('resize', resize)
@@ -807,7 +833,7 @@ addEventListener('keydown', (e) => {
 })
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
 
-const speakerIcon = (muted) => `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/>${muted ? '<path d="m15 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.4"/>' : '<path d="M15 8.5a5 5 0 0 1 0 7M17.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2"/>'}</svg>`
+const speakerIcon = (muted) => `<svg viewBox="0 0 24 24"><path d="M2.4 9.3l.4 5.9 4.4-.3L12.600 19.600 12 4.200 6.800 8.800z"/>${muted ? '<path d="M15.300 9.200L21.400 15.300M21 8.700L15 15.600" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' : '<path d="M15.200 8.600Q17.600 12 15 15.600M18 5.600Q22.600 11.500 17.700 18.600" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`
 function drawSpeaker() {
   $('sound').innerHTML = speakerIcon(audio.muted)
   $('sound').setAttribute('aria-label', audio.muted ? tr('Ligar o som', 'Turn sound on') : tr('Desligar o som', 'Turn sound off'))
@@ -837,6 +863,7 @@ addEventListener('hashchange', () => { if (location.hash !== '#playtest') { read
 readPreview()
 
 drawIcons()
+sign($('sign'))
 resize()
 setState('title')
 requestAnimationFrame(loop)
