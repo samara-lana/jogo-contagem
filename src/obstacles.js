@@ -341,12 +341,16 @@ const ways = {
 /*
  * Who is in the square. `home` is the share of the lap where someone plays, `first` the metres where
  * someone who goes round is first met. The same people stay for a few laps, then others take their place.
+ * `from` is the lap after which somebody joins, so the track fills up as the run goes on.
  */
 const CAST = [
   { kind: 'bike', first: 36 }, { kind: 'bike', first: 205 }, { kind: 'skate', first: 92 },
   { kind: 'crosser', home: 0.045 }, { kind: 'dog', home: 0.13, stays: true }, { kind: 'toddler', home: 0.27 }, { kind: 'ball', home: 0.34 },
   { kind: 'baby', home: 0.41, byDay: true }, { kind: 'skate', home: 0.5 }, { kind: 'dog', home: 0.62, stays: true }, { kind: 'passer', home: 0.74 },
   { kind: 'ollie', home: 0.86 }, { kind: 'ollie', home: 0.94 },
+  { kind: 'bike', first: 130, from: 1 }, { kind: 'ollie', home: 0.2, from: 1 }, { kind: 'skate', first: 290, from: 2 },
+  { kind: 'ball', home: 0.56, from: 3 }, { kind: 'bike', first: 320, from: 3 }, { kind: 'ollie', home: 0.8, from: 4 },
+  { kind: 'bike', first: 170, from: 5 }, { kind: 'crosser', home: 0.44, from: 5 }, { kind: 'skate', first: 60, from: 6 }, { kind: 'ollie', home: 0.68, from: 7 },
 ]
 /** Laps at which the faces change. */
 const SHIFTS = [3, 6]
@@ -370,7 +374,7 @@ export function dealer(speedAt, from = 0) {
   return (meetings = []) => {
     const v = speedAt(at)
     // Seconds between obstacles, from relaxed to breathless.
-    const beat = Math.max(1.02, 2.2 - at * 0.00046)
+    const beat = Math.max(0.84, 1.95 - at * 0.00055)
     const clear = (before, after) => {
       for (let moved = true; moved;) {
         moved = false
@@ -383,7 +387,7 @@ export function dealer(speedAt, from = 0) {
     let next = -1
     CAST.forEach((one, i) => {
       while (due[i] < at - 40) due[i] = again(i, due[i])
-      if (due[i] < at + 16 && !(one.byDay && shift > 1) && (next < 0 || due[i] < due[next])) next = i
+      if (due[i] < at + 16 && !(one.byDay && shift > 1) && at >= (one.from ?? 0) * LENGTH && (next < 0 || due[i] < due[next])) next = i
     })
     let kind = 'passer'
     let look = shift * 2
@@ -397,7 +401,7 @@ export function dealer(speedAt, from = 0) {
       clear(space + 1.1, space + 1.3)
     }
     const entry = { at, kind, look, ...ways[kind]() }
-    at += v * (kind === 'passer' ? beat + 1.3 : beat + Math.random() * 0.25)
+    at += v * (kind === 'passer' ? beat + 0.45 : beat + Math.random() * 0.25)
     return { ...entry, next: at }
   }
 }

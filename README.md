@@ -1,6 +1,6 @@
 # Contagem game
 
-A game about the landmarks of Contagem, Brazil, one stage per place. Interface in Brazilian Portuguese, or English for browsers outside Brazil that ask for it first (`src/language.js`). The first stage is "Volta na Celt": ten laps of the walking track in Praça Presidente Tancredo Neves, each faster than the last, dodging everyone who shouldn't be on it. One touch ends the run; ten laps end at the school picnic.
+A game about the landmarks of Contagem, Brazil, one stage per place. Interface in Brazilian Portuguese, or English for browsers outside Brazil that ask for it first (`src/language.js`). The first stage is "Volta na Celt": ten laps of the walking track in Praça Presidente Tancredo Neves, each faster and more crowded than the last, dodging everyone who shouldn't be on it. One touch ends the run; ten laps end at the school picnic.
 
 `npm install && npm run dev`
 
@@ -23,7 +23,7 @@ A game about the landmarks of Contagem, Brazil, one stage per place. Interface i
 
 ## Who is in the square
 
-Nobody is random. `STROLLS` in `src/obstacles.js` are the people who walk round and round at their own pace: they stay on the track between two laps and are met again where their pace and the runner's put them. The old couple leaves on the fifth lap and turns up in Toninho's queue. `CAST` are the children, dogs and riders, each with a place or a pace of their own. Faces change on the fourth and seventh laps, on the track, in the playground and gym (`src/play.js`) and on the benches (`src/resting.js`).
+Nobody is random. `STROLLS` in `src/obstacles.js` are the people who walk round and round at their own pace: they stay on the track between two laps and are met again where their pace and the runner's put them. The old couple leaves on the fifth lap and turns up in Toninho's queue. `CAST` are the children, dogs and riders, each with a place or a pace of their own; some only join on later laps, so the track fills up. Faces change on the fourth and seventh laps, on the track, in the playground and gym (`src/play.js`) and on the benches (`src/resting.js`).
 
 ## How it is drawn
 
