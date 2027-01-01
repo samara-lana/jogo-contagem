@@ -443,7 +443,7 @@ function showResult() {
   game.score = [metres, Math.max(game.time, fastest(metres))]
   $('nickname').value = board.name
   if (board.name) submit(board.name)
-  else askName(tr('Coloque um apelido para entrar no placar', 'Pick a nickname to join the leaderboard'))
+  else { askName(tr('Coloque um apelido para entrar no placar', 'Pick a nickname to join the leaderboard')); peek() }
 }
 
 // ---- leaderboard
@@ -477,6 +477,14 @@ function drawRanking(list, { top, you }, length) {
   list.replaceChildren(...rows)
 }
 
+/** The leaderboard as it stands, for whoever isn't on it yet or whose run couldn't be sent. */
+async function peek() {
+  const mine = game.score
+  const answer = await board.top()
+  if (game.score !== mine || game.state !== 'result' || answer.error || $('ranking').children.length) return
+  drawRanking($('ranking'), answer, 3)
+}
+
 async function submit(name) {
   const mine = game.score
   $('join').hidden = true
@@ -486,6 +494,7 @@ async function submit(name) {
   if (answer.error) {
     if (['name', 'taken'].includes(answer.error)) askName(PROBLEMS[answer.error])
     else $('note').textContent = PROBLEMS[answer.error] ?? PROBLEMS.offline
+    peek()
     return
   }
   board.name = name

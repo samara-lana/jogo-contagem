@@ -126,5 +126,11 @@ dd { white-space: nowrap; font-size: 27px; font-weight: 800; line-height: 1.15; 
 }
 @media (max-height: 700px) and (orientation: landscape) { .marquee { width: min(100%, 360px); } }
 @media (max-height: 560px) and (orientation: landscape) { .marquee { width: 260px; } }
-@media (max-height: 560px) and (orientation: landscape) { #result { padding-block: 10px 14px; gap: 12px; } }
+@media (max-height: 560px) and (orientation: landscape) {
+  #result { padding-block: 10px 14px; gap: 12px; }
+  /* A phone on its side has no room for the leaderboard under the result: it goes beside it. */
+  #result .plate.big { display: flex; gap: 26px; align-items: flex-start; width: min(100%, 700px); }
+  #result .plate.big > div { flex: 1; min-width: 0; }
+  #result .ranking { margin-top: 0; }
+}
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
