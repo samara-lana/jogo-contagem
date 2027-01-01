@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#28123a">
+<!-- The game is painted in its own colours: night modes that recolour pages leave dark letters pale on the paper. -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <title>Volta na Celt</title>
 <meta name="description" content="Dê 10 voltas na praça da Celt, em Contagem, sem esbarrar em ninguém.">
 <meta property="og:type" content="website">
@@ -17,8 +20,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Volta na Celt">
-  <script type="module" crossorigin src="./assets/index-CTw9DVcg.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-C44vdcFt.css">
+  <script type="module" crossorigin src="./assets/index-W9mAhZcz.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dqm-XOoA.css">
 </head>
 <body data-state="loading">
 <canvas id="view" aria-label="Corrida na pista de caminhada da praça da Celt" data-en-label="A run on the walking track of the Celt square"></canvas>
@@ -49,13 +52,13 @@
 </section>
 <section id="paused" class="screen"><div class="plate big"><h2 data-en="Water break">Parou pra beber água</h2></div><div class="actions"><button id="resume" class="go" type="button" data-en="Keep going">Continuar</button></div></section>
 <section id="result" class="screen">
-  <div class="plate big"><h2 id="verdict"></h2>
+  <div class="plate big"><div><h2 id="verdict"></h2>
     <dl><div><dt data-en="Laps">Voltas</dt><dd id="r-laps"></dd></div><div><dt data-en="Distance">Distância</dt><dd id="r-far"></dd></div><div><dt data-en="Picnic">Piquenique</dt><dd id="r-food"></dd></div></dl>
-    <p id="record"></p>
+    <p id="record"></p></div><div>
     <ol id="ranking" class="ranking"></ol>
     <p id="note" aria-live="polite"></p>
     <form id="join" hidden><input id="nickname" name="nickname" maxlength="14" autocomplete="off" enterkeyhint="send" aria-label="Seu apelido" data-en-label="Your nickname" placeholder="Seu apelido" required><button type="submit" data-en="Join">Entrar</button></form>
-    <button id="rename" class="plain" type="button" data-en="Change nickname" hidden>Trocar apelido</button></div>
+    <button id="rename" class="plain" type="button" data-en="Change nickname" hidden>Trocar apelido</button></div></div>
   <div class="actions"><button id="again" class="go" type="button" data-en="Try again">Tentar de novo</button></div>
 </section>
 <section id="board" class="screen">
