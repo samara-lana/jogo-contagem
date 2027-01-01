@@ -1,10 +1,10 @@
 plugins { id 'com.android.application' version '8.13.0' }
 
 android {
-    namespace 'io.github.samaralana.contagem'
+    namespace 'io.github.samara_lana.contagem'
     compileSdk 36
     defaultConfig {
-        applicationId 'io.github.samaralana.contagem'
+        applicationId 'io.github.samara_lana.contagem'
         minSdk 26
         targetSdk 36
         versionCode 1

@@ -1,4 +1,4 @@
-package io.github.samaralana.contagem;
+package io.github.samara_lana.contagem;
 
 import android.app.Activity;
 import android.content.Intent;
